@@ -2,6 +2,7 @@
 import logging
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 MODEL_ID = "Helsinki-NLP/opus-mt-tc-big-en-tr"
@@ -55,12 +56,71 @@ def gpu_available():
         return False, f"CUDA kullanılamıyor: {exc}"
 
 
+def whisper_source(size):
+    """Eksiksiz yerel kopya varsa başlangıçta ağ isteğini atla."""
+    from faster_whisper.utils import download_model
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    if Path(size).is_dir():
+        return size
+    try:
+        folder = Path(download_model(size, local_files_only=True))
+    except LocalEntryNotFoundError:
+        return size
+    required = ("config.json", "model.bin", "tokenizer.json")
+    if all((folder / name).is_file() for name in required) and any(
+        path.is_file() for path in folder.glob("vocabulary.*")
+    ):
+        return str(folder)
+    return size
+
+
+def opus_source():
+    from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    try:
+        folder = Path(snapshot_download(MODEL_ID, local_files_only=True))
+    except LocalEntryNotFoundError:
+        return MODEL_ID
+    required = ("config.json", "source.spm", "target.spm", "vocab.json")
+    weights = ("model.safetensors", "pytorch_model.bin")
+    if all((folder / name).is_file() for name in required) and any(
+        (folder / name).is_file() for name in weights
+    ):
+        return str(folder)
+    return MODEL_ID
+
+
+def load_int8_translator(source, cache_name, threads, notify):
+    import ctranslate2
+
+    cache = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CanliAltyazi" / "models"
+    model = cache / cache_name
+    if not (model / "model.bin").is_file():
+        from ctranslate2.converters import TransformersConverter
+
+        notify("status", "İlk kullanım için 8 bit çeviri modeli hazırlanıyor...")
+        cache.mkdir(parents=True, exist_ok=True)
+        # Dönüşüm bitmeden diğer uygulama örnekleri bu modeli görmesin.
+        with tempfile.TemporaryDirectory(dir=cache) as temp:
+            output = Path(temp) / "model"
+            TransformersConverter(source).convert(str(output), quantization="int8")
+            try:
+                output.rename(model)
+            except OSError:
+                # Eşzamanlı başka bir dönüşüm tamamlandıysa onun sonucunu kullan.
+                if not (model / "model.bin").is_file():
+                    raise
+    return ctranslate2.Translator(str(model), device="cpu", compute_type="int8",
+                                  intra_threads=threads)
+
+
 class Models:
     def __init__(self, size, mode, notify, translation="OPUS", technical=False):
         configure_cuda()
         import torch
         from faster_whisper import WhisperModel
-        from transformers import MarianMTModel, MarianTokenizer
 
         self.notify = notify
         self.size = size
@@ -73,10 +133,11 @@ class Models:
         self.translation = "OPUS"
         self.gpu_reason = "CPU seçildi"
         notify("status", "İngilizce konuşma modeli hazırlanıyor...")
+        self.whisper_path = whisper_source(self.size)
         available, self.gpu_reason = gpu_available() if mode == "auto" else (False, "CPU seçildi")
         if available:
             try:
-                self.whisper = WhisperModel(size, device="cuda", compute_type="int8_float32")
+                self.whisper = WhisperModel(self.whisper_path, device="cuda", compute_type="int8_float32")
                 self.device = "cuda"
             except Exception as exc:
                 logging.exception("GPU model yükleme")
@@ -93,9 +154,7 @@ class Models:
                 logging.exception("NLLB yükleme; OPUS'a dönülüyor")
                 notify("status", "NLLB yüklenemedi. OPUS modeline dönülüyor...")
         if self.translation == "OPUS":
-            notify("status", "OPUS çeviri modeli hazırlanıyor...")
-            self.tokenizer = MarianTokenizer.from_pretrained(MODEL_ID)
-            self.translator = MarianMTModel.from_pretrained(MODEL_ID).eval().to("cpu")
+            self.load_opus()
         self.report_engine()
 
     def report_engine(self):
@@ -106,29 +165,34 @@ class Models:
         else:
             self.notify("gpu_info", "NVIDIA hızlandırması etkin.")
 
+    def load_opus(self):
+        from transformers import MarianTokenizer
+
+        self.notify("status", "OPUS çeviri modeli hazırlanıyor...")
+        source = opus_source()
+        self.tokenizer = MarianTokenizer.from_pretrained(source)
+        try:
+            self.translator = load_int8_translator(
+                source, "opus-mt-tc-big-en-tr-int8", self.threads, self.notify
+            )
+            self.translation = "OPUS INT8"
+        except Exception:
+            logging.exception("OPUS INT8 yüklenemedi, standart OPUS kullanılıyor")
+            from transformers import MarianMTModel
+
+            self.notify("status", "Standart OPUS modeli yükleniyor...")
+            self.translator = MarianMTModel.from_pretrained(source).eval().to("cpu")
+            self.translation = "OPUS"
+
     def load_nllb(self):
-        import ctranslate2
         from transformers import AutoTokenizer
-        from ctranslate2.converters import TransformersConverter
-        import shutil
-        cache = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CanliAltyazi" / "models"
-        cache.mkdir(parents=True, exist_ok=True)
-        model = cache / "nllb-600m-int8"
-        temp = cache / "nllb-600m-int8-temp"
+
         self.notify("status", "NLLB hazırlanıyor (ilk seferde yaklaşık 2.5 GB model indirilir)...")
-        if not (model / "model.bin").is_file():
-            if temp.exists():
-                shutil.rmtree(temp)
-            TransformersConverter(NLLB_ID).convert(str(temp), quantization="int8")
-            if model.exists():
-                shutil.rmtree(model)
-            temp.rename(model)
+        self.translator = load_int8_translator(NLLB_ID, "nllb-600m-int8", self.threads, self.notify)
         self.tokenizer = AutoTokenizer.from_pretrained(NLLB_ID, src_lang="eng_Latn")
-        self.translator = ctranslate2.Translator(str(model), device="cpu", compute_type="int8",
-                                                   intra_threads=self.threads)
 
     def cpu_whisper(self):
-        return self.whisper_class(self.size, device="cpu", compute_type="int8", cpu_threads=self.threads)
+        return self.whisper_class(self.whisper_path, device="cpu", compute_type="int8", cpu_threads=self.threads)
 
     def transcribe(self, samples, prior="", overlap=0.0):
         def run():
@@ -165,11 +229,19 @@ class Models:
             return run()
 
     def translate(self, text):
-        if self.translation == "NLLB":
-            source = self.tokenizer.convert_ids_to_tokens(self.tokenizer.encode(text))
-            result = self.translator.translate_batch([source], target_prefix=[["tur_Latn"]],
+        if self.translation in ("OPUS INT8", "NLLB"):
+            if self.translation == "NLLB":
+                ids = self.tokenizer.encode(text)
+                prefix = [["tur_Latn"]]
+            else:
+                ids = self.tokenizer.encode(text, truncation=True, max_length=256)
+                prefix = None
+            source = self.tokenizer.convert_ids_to_tokens(ids)
+            result = self.translator.translate_batch([source], target_prefix=prefix,
                                                      beam_size=3, max_decoding_length=128)
-            target = result[0].hypotheses[0][1:]
+            target = result[0].hypotheses[0]
+            if prefix:
+                target = target[1:]
             return self.tokenizer.decode(self.tokenizer.convert_tokens_to_ids(target),
                                          skip_special_tokens=True).strip()
         inputs = self.tokenizer(text, return_tensors="pt", truncation=True, max_length=256)

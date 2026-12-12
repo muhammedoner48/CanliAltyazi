@@ -24,6 +24,8 @@
 
 Önce GPU'yu doğrula: uygulamada "Konuşma: NVIDIA GPU" yazmalı. GPU kütüphanesi veya sürücü eksikse açıklama ekranda gösterilir. GPU kullanılamazsa CPU'ya dönülür. "GPU kontrolü başarılı" yalnızca kütüphane/aygıt kontrolünün geçtiğini ifade eder; gerçek çıkarım hızı ilk videoda ölçülür.
 
+**OPUS ile hızlı çeviri** için çeviri modeli olarak OPUS seç. Uygulama ilk kullanımda modeli CPU için 8 bit biçimine dönüştürür ve yaklaşık 240 MB ek disk alanı kullanır. Sonraki açılışlarda hazır modeli kullanır. Kontrol penceresinde `OPUS INT8 (CPU)` yazdığında hızlandırma etkindir. Dönüşüm veya yükleme başarısız olursa uygulama standart OPUS modeline döner.
+
 ## Çeviri kalitesini artırmak
 
 - Yazılım konusunu seçersen Whisper'a Bash, Git, terminal, array, function gibi terimler için ipucu verilir. Diğer videolarda Genel seç.
