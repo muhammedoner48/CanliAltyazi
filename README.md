@@ -1,0 +1,52 @@
+# Canlı Altyazı · v0.2
+
+İngilizce videoları gerçek zamanlı Türkçe altyazıya dönüştüren Windows masaüstü uygulaması. Mikrofon yerine varsayılan Windows ses çıkışını dinler. Çeviri yerelde yapılır.
+
+## v0.1'den güncelleme
+
+1. Eski uygulamayı ve terminalini kapat.
+2. ZIP'in içindeki CanliAltyazi klasöründeki tüm dosyaları eski CanliAltyazi klasörüne kopyala. Windows sorarsa mevcut dosyaları değiştir. Mevcut .venv klasörünü silme.
+3. `GPU_KUR.bat` dosyasını çalıştır (isteğe bağlı ama GTX 1650 için önerilir). İnternet gerektirir; yaklaşık 1 GB veya daha fazla paket indirebilir, diskte birkaç GB boş alan gerekir. NVIDIA sürücüsünün güncel olması gerekir. Sistem sürücülerini değiştirmez, CUDA kütüphanelerini proje ortamına kurar.
+4. `BASLAT.bat` ile aç ve pencere başlığından v0.2 olduğuna bak.
+
+İlk kez kuruyorsan ZIP'i çıkart, **Python 3.11 veya 3.12 64 bit** kur, `KUR.bat` çalıştır ve sonra yukarıdaki 3. adımdan devam et.
+
+## Önerilen ayarlar (GTX 1650 / 16 GB RAM)
+
+| Ayar | GPU çalışıyorsa | CPU ile hızlı deneme |
+| --- | --- | --- |
+| Konuşma modeli | small.en | base.en |
+| İşlem aygıtı | Otomatik | CPU |
+| Ses bloğu | 2.5 sn | 2.5 sn |
+| Ses hassasiyeti | Normal | Normal |
+| Çeviri modeli | OPUS (önce dene) | OPUS |
+| Konuşma konusu | Yazılım (teknik video) | Yazılım (teknik video) |
+
+Önce GPU'yu doğrula: uygulamada "Konuşma: NVIDIA GPU" yazmalı. GPU kütüphanesi veya sürücü eksikse açıklama ekranda gösterilir. GPU kullanılamazsa CPU'ya dönülür. "GPU kontrolü başarılı" yalnızca kütüphane/aygıt kontrolünün geçtiğini ifade eder; gerçek çıkarım hızı ilk videoda ölçülür.
+
+## Çeviri kalitesini artırmak
+
+- Yazılım konusunu seçersen Whisper'a Bash, Git, terminal, array, function gibi terimler için ipucu verilir. Diğer videolarda Genel seç.
+- Kontrol penceresinde algılanan İngilizce cümleyi görebilirsin. İngilizce yanlışsa small.en dene. İngilizce doğru ama Türkçe hatalıysa çeviri modelini NLLB ile karşılaştır.
+- NLLB, alternatif bir yerel çeviri modeli. İlk seçildiğinde yaklaşık 2.5 GB model indirilebilir ve 8-bit biçimine dönüştürülür. Bu biraz zaman ve RAM gerektirir. Daha sonra önbellekten kullanılır. Hata olursa OPUS'a geri dönülür.
+- NLLB her cümlede OPUS'tan daha iyi olmak zorunda değildir; özellikle teknik cümlelerde ikisini karşılaştır. NLLB'nin lisansı CC BY-NC 4.0 (ticari olmayan kullanım).
+- Bloklar kısaltıldı; kısa duraklarda konuşma daha erken işlenir. Sürekli konuşma kesilirse 0.4 saniye ses örtüşmesi ve önceki sözcükler tanımaya yardımcı olur. Kesilen bazı cümleler devamı geldiğinde yeniden birleştirilip çevrilir.
+- Gecikme yüksekse model base.en veya blok 2 saniye seçilebilir. Ancak çok kısa bloklar çeviri bağlamını azaltabilir; anlam kalitesi kötüyse 3–4 saniye deneyebilirsin.
+- Yeni ekranda blok başından itibaren ve son sesten itibaren geçen süre ayrı gösterilir. Bunlar ses yakalama zamanına dayanan yaklaşık ölçümlerdir; tüm cümlenin başından gecikmeyi kapsamayabilir.
+
+## Sınırlamalar
+
+Sıfır gecikme mümkün değildir. İşlem hızı donanıma bağlıdır; eski bloklar geride kalırsa atlanabilir. Kısa bloklar cümleleri kesebilir, otomatik çeviride teknik terimler hâlâ hatalı olabilir. Yalnızca varsayılan ses çıkışı dinlenir, diğer uygulamaların sesi de karışabilir. Ses aygıtı değişirse uygulamayı durdurup tekrar başlat. Bazı özel tam ekran uygulamalarda altyazı gözükmeyebilir; tarayıcı pencereli veya kenarlıksız tam ekran kullan.
+
+v0.2 kaynak kodu ve bağımsız ses/bağlam testleri kontrol edildi; Windows'ta gerçek NVIDIA GPU ve NLLB çıkarımı henüz ölçülmedi. Hata alırsan ekran görüntüsü ve hata.log içeriği ile sorunu teşhis edebilirsin.
+
+## Kaynaklar
+
+- [Faster Whisper](https://github.com/SYSTRAN/faster-whisper)
+- [CTranslate2](https://opennmt.net/CTranslate2/guides/transformers.html)
+- [OPUS İngilizce-Türkçe](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-tr) — CC BY 4.0
+- [NLLB-200 600M](https://huggingface.co/facebook/nllb-200-distilled-600M) — CC BY-NC 4.0
+- [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch)
+- [NVIDIA CUDA kütüphaneleri](https://pypi.org/project/nvidia-cudnn-cu12/)
+
+Model ağırlıkları ve Python kütüphaneleri ZIP'e dahil değildir. İlk kurulumda indirilir.
