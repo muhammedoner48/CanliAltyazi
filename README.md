@@ -26,6 +26,17 @@
 
 **OPUS ile hızlı çeviri** için çeviri modeli olarak OPUS seç. Uygulama ilk kullanımda modeli CPU için 8 bit biçimine dönüştürür ve yaklaşık 240 MB ek disk alanı kullanır. Sonraki açılışlarda hazır modeli kullanır. Kontrol penceresinde `OPUS INT8 (CPU)` yazdığında hızlandırma etkindir. Dönüşüm veya yükleme başarısız olursa uygulama standart OPUS modeline döner.
 
+## Video bağlantısından Türkçe altyazı
+
+1. **Çeviri ayarları** sekmesinde konuşma konusunu ve çeviri modelini seç. Teknik olmayan videolar için **Genel** seçeneğini kullan.
+2. **Video linki** sekmesine bir YouTube bağlantısı veya doğrudan video adresi yapıştır ve **Hazırla**’ya bas. Uygulama önce yayıncının İngilizce altyazısını, sonra varsa otomatik İngilizce altyazıyı dener. Okunabilir altyazı bulamazsa geçici olarak ses dosyasını veya ses içeren videoyu indirir ve Whisper ile işler.
+3. **Videoyu aç** ile videoyu tarayıcıda oynat ve **Eşleştir**’e bas. Uygulama Windows’ta aynı başlığı taşıyan medya oturumunun zamanını izler. Tarayıcı zaman bilgisini paylaşmıyorsa **Elle başlat**’ı ve kaydırıcıyı kullan.
+4. Dosyayı saklamak için **SRT kaydet**’e bas. Hazırlanan altyazı pencere kapanana veya bağlantı değişene kadar bellekte tutulur.
+
+Video modunda altyazılar zaman kodlarına göre değişir. Canlı ses modundaki okuma sırası burada devreye girmez. Bağlantı erişimi için internet gerekir. Site kısıtlamaları, oturum gerektiren içerikler ve canlı yayınlar işlemeyi engelleyebilir. YouTube için güncel Node.js veya Deno gerekebilir.
+
+Mevcut kurulumunu güncelliyorsan proje klasöründe `.venv\Scripts\python.exe -m pip install -r requirements.txt` çalıştır.
+
 ## Altyazıyı özelleştirme
 
 **Altyazı görünümü** sekmesinden yazı tipini, boyutunu, renkleri, opaklığı, genişliği ve konumu değiştirebilirsin. **İngilizceyi de göster** seçeneği kaynak metni ikinci satıra ekler. Dinlemeye başlamadan önce **Ekranda dene** ile örnek altyazıyı açıp sürükleyebilirsin. Görünüm ayarları canlı yayında da uygulanır ve pencere kapatıldığında kaydedilir.

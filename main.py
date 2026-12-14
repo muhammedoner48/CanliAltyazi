@@ -2,13 +2,16 @@
 import logging
 import math
 import queue
+import re
 import threading
 import time
 import tkinter as tk
+import webbrowser
 from pathlib import Path
-from tkinter import colorchooser, messagebox, ttk
+from tkinter import colorchooser, filedialog, messagebox, ttk
 
 from subtitles import DEFAULTS, OPTIONS, Overlay, ReadingQueue, caption_font, caption_text, load_style, save_style
+from video import MediaClock, VideoWorker, timestamp
 
 
 class LiveWorker(threading.Thread):
@@ -98,6 +101,9 @@ def button(parent, text, command, bg=FIELD, fg=TEXT):
 def theme(root):
     style = ttk.Style(root)
     style.theme_use("clam")
+    style.configure("Horizontal.TScale", background=MINT, troughcolor=FIELD,
+                    bordercolor=FIELD, lightcolor=MINT, darkcolor=MINT)
+    style.map("Horizontal.TScale", background=[("disabled", BORDER), ("active", "#8deed3")])
     style.configure("TCombobox", padding=(9, 7), arrowsize=14, arrowcolor=MUTED,
                     bordercolor=BORDER, lightcolor=FIELD, darkcolor=FIELD, background=FIELD)
     style.map("TCombobox", fieldbackground=[("readonly", FIELD)],
@@ -162,6 +168,157 @@ class Preview(tk.Canvas):
         self.tag_lower(box, item)
 
 
+class VideoPanel:
+    def __init__(self, parent, app):
+        self.app = app
+        self.result = self.clock = self.cue = None
+        self.started = None
+        self.position = tk.DoubleVar()
+        self.url = tk.StringVar()
+        self.title = tk.StringVar()
+        self.elapsed = tk.StringVar(value="00:00:00")
+        body = tk.Frame(parent, bg=BG)
+        body.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(12, 0))
+        label(body, "YouTube veya video bağlantısı", 13, MUTED).pack(anchor="w")
+        box = tk.Frame(body, bg=FIELD, highlightthickness=1, highlightbackground=BORDER)
+        box.pack(fill="x", pady=(5, 10))
+        self.link = tk.Entry(box, textvariable=self.url, bg=FIELD, fg=TEXT, insertbackground=MINT, bd=0,
+                             font=("Segoe UI", -15), disabledbackground=FIELD, disabledforeground=MUTED)
+        self.link.pack(fill="x", padx=10, pady=8)
+        self.link.bind("<Return>", lambda e: app.start() if app.tab == 2 else None)
+        label(body, textvariable=self.title, size=14, bold=True, anchor="w", width=1).pack(fill="x")
+        track = tk.Frame(body, bg=BG)
+        track.pack(fill="x", pady=10)
+        label(track, textvariable=self.elapsed, size=13, color=MINT).pack(side="left", padx=(0, 10))
+        self.slider = ttk.Scale(track, variable=self.position, from_=0, to=1, command=self.seek)
+        self.slider.pack(side="left", fill="x", expand=True)
+        actions = tk.Frame(body, bg=BG)
+        actions.pack(fill="x", pady=(4, 10))
+        self.open = button(actions, "Videoyu aç", lambda: webbrowser.open(self.result.url))
+        self.sync = button(actions, "Eşleştir", self.follow, MINT, BG)
+        self.play = button(actions, "Elle başlat", self.toggle)
+        self.save = button(actions, "SRT kaydet", self.export)
+        for widget in (self.open, self.sync, self.play):
+            widget.pack(side="left", padx=(0, 8))
+        self.save.pack(side="right")
+        label(body, "Eşleştir, tarayıcının Windows’a bildirdiği video süresini izler. "
+              "Gerekirse altyazıyı elle başlatıp kaydırıcıyla ayarla.",
+              13, MUTED, wraplength=570, justify="left").pack(anchor="w")
+        self.set_busy(False)
+        self.url.trace_add("write", self.link_changed)
+
+    def link_changed(self, *_):
+        if self.result and self.url.get().strip() != self.result.url:
+            self.pause()
+            self.result = None
+            self.position.set(0)
+            self.elapsed.set("00:00:00")
+            self.set_busy(False)
+            self.app.status.set("Yeni video için Hazırla’ya bas.")
+            self.app.render()
+
+    @property
+    def playing(self):
+        return self.started is not None or self.clock is not None
+
+    def set_busy(self, busy):
+        self.link.config(state="disabled" if busy else "normal")
+        state = "disabled" if busy or not self.result else "normal"
+        for widget in (self.open, self.sync, self.play, self.save, self.slider):
+            widget.config(state=state)
+        if not busy:
+            self.title.set(self.result.title if self.result else "İngilizce altyazı varsa doğrudan çevrilir. Yoksa ses işlenir.")
+
+    def load(self, result):
+        self.result = result
+        self.slider.config(to=result.duration)
+        self.position.set(0)
+        self.elapsed.set("00:00:00")
+
+    def export(self):
+        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", self.result.title)[:100]
+        path = filedialog.asksaveasfilename(parent=self.app.root, defaultextension=".srt",
+                                            initialfile=f"{name}.tr.srt", filetypes=[("Altyazı", "*.srt")])
+        if path:
+            try:
+                self.result.save(Path(path))
+                self.app.status.set(f"Kaydedildi  ·  {Path(path).name}")
+            except OSError as exc:
+                messagebox.showerror("Altyazı kaydedilemedi", str(exc), parent=self.app.root)
+
+    def pause(self):
+        if self.clock:
+            self.clock.stop_event.set()
+            self.clock = None
+        self.started = None
+        self.cue = None
+        self.sync.config(text="Eşleştir")
+        self.play.config(text="Elle başlat")
+        self.slider.config(state="normal" if self.result and not self.app.worker else "disabled")
+        self.app.overlay.hide()
+
+    def follow(self):
+        active = self.clock is not None
+        self.pause()
+        self.app.testing = False
+        self.app.test_button.config(text="Ekranda dene")
+        if not active:
+            self.clock = MediaClock(self.result.title)
+            self.clock.start()
+            self.sync.config(text="Eşlemeyi kes")
+            self.slider.config(state="disabled")
+        self.app.status.set("Video bekleniyor…" if self.clock else "Eşleme durduruldu.")
+        self.app.render()
+
+    def toggle(self):
+        active = self.started is not None
+        self.pause()
+        self.app.testing = False
+        self.app.test_button.config(text="Ekranda dene")
+        if active:
+            self.app.status.set("Altyazı duraklatıldı.")
+        else:
+            if self.position.get() >= self.result.duration:
+                self.position.set(0)
+            self.started = time.monotonic() - self.position.get() / 1000
+            self.play.config(text="Duraklat")
+            self.app.status.set("Altyazı elle oynatılıyor.")
+        self.app.render()
+
+    def seek(self, value):
+        self.elapsed.set(timestamp(float(value))[:8])
+        if self.started is not None:
+            self.started = time.monotonic() - float(value) / 1000
+
+    def tick(self):
+        if self.clock:
+            if self.clock.failed:
+                self.pause()
+                self.app.status.set("Windows medya konumu alınamadı. Elle başlatabilirsin.")
+                self.app.render()
+                return
+            pos = self.clock.position
+            status = "Video ile eşleşti." if pos is not None else "Video bekleniyor. Gerekirse Elle başlat’ı kullan."
+            if self.app.status.get() != status:
+                self.app.status.set(status)
+        else:
+            pos = round((time.monotonic() - self.started) * 1000)
+            if pos >= self.result.duration:
+                self.position.set(self.result.duration)
+                self.elapsed.set(timestamp(self.result.duration)[:8])
+                self.pause()
+                self.app.status.set("Altyazı tamamlandı.")
+                self.app.render()
+                return
+        if pos is not None:
+            self.position.set(pos)
+            self.elapsed.set(timestamp(pos)[:8])
+        cue = self.result.at(pos) if pos is not None else None
+        if cue != self.cue:
+            self.cue = cue
+            self.app.render()
+
+
 class App:
     def __init__(self, root):
         self.root = root
@@ -196,7 +353,6 @@ class App:
         self.source.pack(side="left", fill="x", expand=True)
         self.preview = Preview(body)
         self.preview.pack(fill="both", expand=True)
-        self.render()
         self.refresh_colors()
         self.select_tab(0)
         root.update_idletasks()
@@ -245,7 +401,7 @@ class App:
         self.test_button.pack(side="right", pady=(0, 5))
         self.latest_button = button(bar, "Canlıya dön", self.latest, MINT, BG)
         self.tabs = []
-        for i, text in enumerate(("Çeviri ayarları", "Altyazı görünümü")):
+        for i, text in enumerate(("Çeviri ayarları", "Altyazı görünümü", "Video linki")):
             box = tk.Frame(bar, bg=BG)
             box.pack(side="left", padx=(0, 22))
             tab = button(box, text, lambda index=i: self.select_tab(index), BG)
@@ -267,12 +423,23 @@ class App:
             self.pages.append(page)
         self.translation_page(self.pages[0])
         self.appearance_page(self.pages[1])
+        self.video = VideoPanel(self.pages[2], self)
 
     def select_tab(self, index):
+        self.tab = index
         for i, (tab, line) in enumerate(self.tabs):
             tab.configure(fg=MINT if i == index else MUTED)
             line.configure(bg=MINT if i == index else BG)
         self.pages[index].tkraise()
+        if not self.worker:
+            self.action.config(text="Hazırla" if index == 2 else "▶   Başlat")
+            if not self.video.playing:
+                if index == 2:
+                    self.status.set("Video hazır. Eşleştir’e bas veya SRT dosyasını kaydet." if self.video.result
+                                    else "Video bağlantısını yapıştırıp Hazırla’ya bas.")
+                else:
+                    self.status.set("Ses kaynağı  ·  Varsayılan Windows çıkışı")
+        self.render()
 
     def field(self, parent, index, title):
         row, col = divmod(index, 3)
@@ -368,6 +535,7 @@ class App:
         self.render()
 
     def toggle_test(self):
+        self.video.pause()
         self.testing = not self.testing
         self.test_button.config(text="Örneği kapat" if self.testing else "Ekranda dene")
         self.render()
@@ -376,8 +544,17 @@ class App:
         if self.reading.current:
             text, source, latency, processing = self.reading.current
             self.status.set(f"Blok başından {latency:.1f} sn    ·    Son sesten {processing:.1f} sn")
+        elif self.video.cue:
+            text, source = self.video.cue.text, self.video.cue.source
+        elif isinstance(self.worker, VideoWorker):
+            text, source = "Altyazılar hazırlanıyor…", "—"
+        elif self.video.playing:
+            text, source = "Video altyazısı", "—"
         elif self.worker and not self.testing:
             text, source = "Konuşma bekleniyor…", "—"
+        elif self.tab == 2 and self.video.result and not self.testing:
+            first = self.video.result.cues[0]
+            text, source = first.text, first.source
         else:
             text, source = SAMPLE
         self.source.configure(state="normal", height=2 if len(source) > 75 else 1)
@@ -385,7 +562,7 @@ class App:
         self.source.insert("1.0", source)
         self.source.configure(state="disabled")
         self.preview.show(text, source, self.style)
-        if self.testing or self.reading.current:
+        if self.testing or self.reading.current or self.video.cue:
             self.overlay.show(text, source, self.style)
         else:
             self.overlay.hide()
@@ -393,6 +570,11 @@ class App:
     def start(self):
         if self.worker:
             return
+        if self.tab == 2 and not self.video.link.get().strip():
+            self.status.set("Önce bir video bağlantısı gir.")
+            self.video.link.focus_set()
+            return
+        self.video.pause()
         if self.testing:
             self.toggle_test()
         self.error = False
@@ -404,11 +586,22 @@ class App:
         self.test_button.pack_forget()
         for control in [*self.controls, self.entry]:
             control.config(state="disabled")
-        self.worker = LiveWorker(
-            self.events, self.model.get(), "auto" if self.mode.get() == "Otomatik" else "cpu",
-            float(self.duration.get()), 0.0015 if self.sensitivity.get() == "Yüksek" else 0.003,
-            self.translation.get(), self.technical.get() == "Yazılım", self.hotwords.get().strip(),
-        )
+        self.video.set_busy(True)
+        model = self.model.get()
+        mode = "auto" if self.mode.get() == "Otomatik" else "cpu"
+        translation = self.translation.get()
+        technical = self.technical.get() == "Yazılım"
+        hotwords = self.hotwords.get().strip()
+        if self.tab == 2:
+            self.video.title.set("Video bilgileri alınıyor…")
+            self.worker = VideoWorker(self.events, self.video.link.get().strip(), model, mode,
+                                      translation, technical, hotwords)
+        else:
+            self.worker = LiveWorker(
+                self.events, model, mode, float(self.duration.get()),
+                0.0015 if self.sensitivity.get() == "Yüksek" else 0.003,
+                translation, technical, hotwords,
+            )
         self.render()
         self.worker.start()
 
@@ -423,18 +616,24 @@ class App:
         self.status.set("İşlemin tamamlanması bekleniyor…")
 
     def finish(self):
+        cancelled = isinstance(self.worker, VideoWorker) and self.worker.stop_event.is_set()
         self.worker = None
         self.reading = ReadingQueue()
         self.latest_button.pack_forget()
         self.test_button.pack(side="right", pady=(0, 5))
-        self.action.config(text="▶   Başlat", command=self.start, bg=MINT,
+        self.action.config(text="Hazırla" if self.tab == 2 else "▶   Başlat", command=self.start, bg=MINT,
                            activebackground="#8deed3", state="normal")
         for control in self.controls:
             control.config(state="readonly")
         self.entry.config(state="normal")
+        self.video.set_busy(False)
         self.indicator.config(text="●  Hata" if self.error else "●  Hazır",
                               fg="#ff9f9f" if self.error else MINT)
-        if not self.error:
+        if cancelled and not self.error:
+            self.status.set("Video hazırlama iptal edildi.")
+        elif not self.error and self.video.result and self.tab == 2:
+            self.status.set("Hazır. Videoyu açıp Eşleştir’e bas veya SRT dosyasını kaydet.")
+        elif not self.error:
             self.status.set("Durduruldu. Yeniden başlatabilirsin.")
         self.engine.set("")
         self.gpu_label.pack_forget()
@@ -457,6 +656,10 @@ class App:
                 messagebox.showerror("Canlı Altyazı", value, parent=self.root)
             elif stopped:
                 continue
+            elif kind == "video_title":
+                self.video.title.set(value)
+            elif kind == "video_ready":
+                self.video.load(value)
             elif kind == "subtitle":
                 self.reading.enqueue(value, time.monotonic())
             elif kind == "status":
@@ -468,6 +671,8 @@ class App:
             elif kind == "gpu_info" and self.mode.get() == "Otomatik" and "NVIDIA GPU" not in self.engine.get():
                 self.gpu_info.set(value)
                 self.gpu_label.pack(anchor="w")
+        if self.video.playing:
+            self.video.tick()
         if self.reading.advance(time.monotonic(), self.style):
             self.render()
         waiting = len(self.reading.pending)
@@ -480,6 +685,7 @@ class App:
         self.root.after(80, self.poll)
 
     def close(self):
+        self.video.pause()
         if self.worker:
             self.worker.stop_event.set()
         try:

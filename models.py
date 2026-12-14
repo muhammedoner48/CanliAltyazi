@@ -128,11 +128,9 @@ class Models:
     def __init__(self, size, mode, notify, translation="OPUS", technical=False, hotwords=""):
         configure_cuda()
         import torch
-        from faster_whisper import WhisperModel
 
         self.notify = notify
         self.size = size
-        self.whisper_class = WhisperModel
         self.device = "cpu"
         self.threads = max(1, min(4, (os.cpu_count() or 4) // 2))
         torch.set_num_threads(self.threads)
@@ -141,19 +139,8 @@ class Models:
         self.hotwords = hotwords
         self.translation = "OPUS"
         self.gpu_reason = "CPU seçildi"
-        notify("status", "İngilizce konuşma modeli hazırlanıyor...")
-        self.whisper_path = whisper_source(self.size)
-        available, self.gpu_reason = gpu_available() if mode == "auto" else (False, "CPU seçildi")
-        if available:
-            try:
-                self.whisper = WhisperModel(self.whisper_path, device="cuda", compute_type="int8_float32")
-                self.device = "cuda"
-            except Exception as exc:
-                logging.exception("GPU model yükleme")
-                self.gpu_reason = f"GPU başlatılamadı: {exc}"
-                self.whisper = self.cpu_whisper()
-        else:
-            self.whisper = self.cpu_whisper()
+        if size is not None:
+            self.load_whisper(mode)
 
         if translation == "NLLB":
             try:
@@ -166,7 +153,28 @@ class Models:
             self.load_opus()
         self.report_engine()
 
+    def load_whisper(self, mode):
+        from faster_whisper import WhisperModel
+
+        self.whisper_class = WhisperModel
+        self.notify("status", "İngilizce konuşma modeli hazırlanıyor...")
+        self.whisper_path = whisper_source(self.size)
+        available, self.gpu_reason = gpu_available() if mode == "auto" else (False, "CPU seçildi")
+        if available:
+            try:
+                self.whisper = self.whisper_class(self.whisper_path, device="cuda", compute_type="int8_float32")
+                self.device = "cuda"
+            except Exception as exc:
+                logging.exception("GPU model yükleme")
+                self.gpu_reason = f"GPU başlatılamadı: {exc}"
+                self.whisper = self.cpu_whisper()
+        else:
+            self.whisper = self.cpu_whisper()
+
     def report_engine(self):
+        if self.size is None:
+            self.notify("engine", f"İngilizce altyazı  ·  Çeviri: {self.translation} (CPU)")
+            return
         device = "NVIDIA GPU" if self.device == "cuda" else "CPU"
         self.notify("engine", f"Konuşma: {device} | Çeviri: {self.translation} (CPU)")
         if self.device == "cpu":
@@ -203,15 +211,16 @@ class Models:
     def cpu_whisper(self):
         return self.whisper_class(self.whisper_path, device="cpu", compute_type="int8", cpu_threads=self.threads)
 
+    def prompt(self, prior=""):
+        text = "Programming, source code, Bash, terminal, Git, array, variable, function, index, loop." if self.technical else ""
+        return (text + " " + " ".join(prior.split()[-30:])).strip() or None
+
     def transcribe(self, samples, prior="", overlap=0.0):
         def run():
-            prompt = "Programming, source code, Bash, terminal, Git, array, variable, function, index, loop." if self.technical else ""
-            if prior:
-                prompt += " " + " ".join(prior.split()[-30:])
             segments, _ = self.whisper.transcribe(
                 samples, language="en", task="transcribe",
                 beam_size=3 if self.device == "cuda" else 1,
-                condition_on_previous_text=False, initial_prompt=prompt.strip() or None,
+                condition_on_previous_text=False, initial_prompt=self.prompt(prior),
                 hotwords=self.hotwords or None,
                 word_timestamps=overlap > 0, vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 250},
@@ -226,6 +235,9 @@ class Models:
                 return "".join(words).strip()
             return " ".join(s.text.strip() for s in segments).strip()
 
+        return self.with_cpu_fallback(run)
+
+    def with_cpu_fallback(self, run):
         try:
             return run()
         except Exception as exc:
