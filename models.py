@@ -1,6 +1,7 @@
 """Windows GPU desteği, yerel ASR ve İngilizce-Türkçe çeviri."""
 import logging
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -9,6 +10,13 @@ MODEL_ID = "Helsinki-NLP/opus-mt-tc-big-en-tr"
 NLLB_ID = "facebook/nllb-200-distilled-600M"
 _DLL_HANDLES = []
 _CONFIGURED = False
+
+COMMAND = re.compile(
+    r"\b(?:git (?:status|commit|push|pull|clone|checkout|add|diff|merge|init|log|fetch|rebase)"
+    r"|npm (?:install|start|run|test)|pip (?:install|uninstall)|docker (?:run|build|pull))\b",
+    re.IGNORECASE,
+)
+COMMAND_MARKER = re.compile(r"\bCMD[0-9]+\b", re.IGNORECASE)
 
 
 def configure_cuda():
@@ -117,7 +125,7 @@ def load_int8_translator(source, cache_name, threads, notify):
 
 
 class Models:
-    def __init__(self, size, mode, notify, translation="OPUS", technical=False):
+    def __init__(self, size, mode, notify, translation="OPUS", technical=False, hotwords=""):
         configure_cuda()
         import torch
         from faster_whisper import WhisperModel
@@ -130,6 +138,7 @@ class Models:
         torch.set_num_threads(self.threads)
         self.torch = torch
         self.technical = technical
+        self.hotwords = hotwords
         self.translation = "OPUS"
         self.gpu_reason = "CPU seçildi"
         notify("status", "İngilizce konuşma modeli hazırlanıyor...")
@@ -203,6 +212,7 @@ class Models:
                 samples, language="en", task="transcribe",
                 beam_size=3 if self.device == "cuda" else 1,
                 condition_on_previous_text=False, initial_prompt=prompt.strip() or None,
+                hotwords=self.hotwords or None,
                 word_timestamps=overlap > 0, vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 250},
             )
@@ -229,6 +239,25 @@ class Models:
             return run()
 
     def translate(self, text):
+        if not self.technical or not COMMAND.search(text) or COMMAND_MARKER.search(text):
+            return self._translate(text)
+
+        # OPUS bazen "git status" gibi komutları da Türkçeye çeviriyor.
+        commands = {}
+
+        def protect(match):
+            marker = f"CMD{len(commands)}"
+            commands[marker] = match.group().lower()
+            return marker
+
+        masked = COMMAND.sub(protect, text)
+        translated = self._translate(masked)
+        markers = [m.upper() for m in COMMAND_MARKER.findall(translated)]
+        if sorted(markers) != sorted(commands):
+            return self._translate(text)
+        return COMMAND_MARKER.sub(lambda m: commands[m.group().upper()], translated)
+
+    def _translate(self, text):
         if self.translation in ("OPUS INT8", "NLLB"):
             if self.translation == "NLLB":
                 ids = self.tokenizer.encode(text)

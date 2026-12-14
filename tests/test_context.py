@@ -7,6 +7,21 @@ from audio import SpeechChunks
 import numpy as np
 
 class ContextTests(unittest.TestCase):
+    def test_only_incomplete_tail_carries_over(self):
+        c = SentenceContext()
+        c.update("Open the file. We need to.", True, 0, 2)
+        self.assertEqual(c.update("sort the array.", False, 1.6, 4), "We need to sort the array.")
+
+    def test_brief_pause_after_incomplete_phrase(self):
+        c = SentenceContext()
+        c.update("We need to", False, 0, 2)
+        self.assertEqual(c.update("sort the array.", False, 2.3, 4), "We need to sort the array.")
+
+    def test_completed_sentence_after_pause(self):
+        c = SentenceContext()
+        c.update("Yes, I can.", False, 0, 2)
+        self.assertEqual(c.update("Let's start.", False, 2.3, 4), "Let's start.")
+
     def test_stitch(self):
         self.assertEqual(stitch("we use the array", "the array here"), "here")
     def test_context(self):

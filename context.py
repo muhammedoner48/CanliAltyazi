@@ -27,10 +27,14 @@ class SentenceContext:
         words = combined.split()
         if len(words) > 35:
             combined = text
-        ending = re.sub(r"[^\w]", "", combined.split()[-1]).lower() if combined.split() else ""
+        # Tamamlanan cümleleri sonraki altyazıya tekrar taşıma.
+        tail = re.split(r"(?<=[.!?])\s+", combined.strip())[-1]
+        ending = re.sub(r"[^\w]", "", tail.split()[-1]).lower() if tail else ""
         incomplete = ending in INCOMPLETE_ENDINGS
-        self.pending = (combined.rstrip(".!?") if incomplete else combined) if hard_cut and (
-            incomplete or not re.search(r"[.!?][\"']?$", combined)
-        ) else ""
+        self.pending = ""
+        if incomplete and (hard_cut or not tail.endswith((".", "?", "!"))):
+            self.pending = tail.rstrip(".!?")
+        elif tail.endswith((",", ":", ";")) or (hard_cut and not re.search(r"[.!?][\"']?$", tail)):
+            self.pending = tail
         self.last_end = end
         return combined

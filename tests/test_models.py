@@ -15,6 +15,20 @@ class TranslationTests(unittest.TestCase):
         self.engine.translator = Mock()
         self.engine.notify = Mock()
         self.engine.threads = 4
+        self.engine.technical = False
+
+    def test_software_commands_survive_translation_and_reordering(self):
+        self.engine.technical = True
+        self.engine._translate = Mock(return_value="CMD1 ve CMD0 komutları")
+        output = self.engine.translate("Git status and npm install")
+        self.assertEqual(output, "npm install ve git status komutları")
+        self.engine._translate.assert_called_once_with("CMD0 and CMD1")
+
+    def test_missing_command_marker_retries_with_original(self):
+        self.engine.technical = True
+        self.engine._translate = Mock(side_effect=["CMD 0", "Git durumu"])
+        self.assertEqual(self.engine.translate("Git status"), "Git durumu")
+        self.engine._translate.assert_called_with("Git status")
 
     def test_opus_keeps_first_word(self):
         self.engine.translation = "OPUS INT8"

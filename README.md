@@ -26,9 +26,16 @@
 
 **OPUS ile hızlı çeviri** için çeviri modeli olarak OPUS seç. Uygulama ilk kullanımda modeli CPU için 8 bit biçimine dönüştürür ve yaklaşık 240 MB ek disk alanı kullanır. Sonraki açılışlarda hazır modeli kullanır. Kontrol penceresinde `OPUS INT8 (CPU)` yazdığında hızlandırma etkindir. Dönüşüm veya yükleme başarısız olursa uygulama standart OPUS modeline döner.
 
+## Altyazıyı özelleştirme
+
+**Altyazı görünümü** sekmesinden yazı tipini, boyutunu, renkleri, opaklığı, genişliği ve konumu değiştirebilirsin. **İngilizceyi de göster** seçeneği kaynak metni ikinci satıra ekler. Dinlemeye başlamadan önce **Ekranda dene** ile örnek altyazıyı açıp sürükleyebilirsin. Görünüm ayarları canlı yayında da uygulanır ve pencere kapatıldığında kaydedilir.
+
+**Okuma hızı** her altyazının en az ne kadar görüneceğini belirler. Örneğin 102 karakterlik bir metne Normal hızda 6 saniye, Yavaş hızda yaklaşık 8 saniye ayrılır. Bu sırada gelen çeviriler sırayla gösterilir. **Canlıya dön** bekleyenleri atlayıp en yeni çeviriyi açar. **Sessizlikte gizle** son altyazıyı okuma süresi dolduktan sonra gizleyebilir.
+
 ## Çeviri kalitesini artırmak
 
-- Yazılım konusunu seçersen Whisper'a Bash, Git, terminal, array, function gibi terimler için ipucu verilir. Diğer videolarda Genel seç.
+- Yazılım konusunu seçersen Whisper'a Bash, Git, terminal, array, function gibi terimler için ipucu verilir. Uygulama `git status` ve `npm install` gibi yaygın komutları Türkçe çeviride korumaya çalışır. Diğer videolarda Genel seç.
+- **Çeviri ayarları → Terim ipuçları** alanına videoda geçen özel adları ve teknik terimleri virgülle ayırarak yazabilirsin. Bu ipuçları İngilizce konuşma tanımaya yardımcı olur.
 - Kontrol penceresinde algılanan İngilizce cümleyi görebilirsin. İngilizce yanlışsa small.en dene. İngilizce doğru ama Türkçe hatalıysa çeviri modelini NLLB ile karşılaştır.
 - NLLB, alternatif bir yerel çeviri modeli. İlk seçildiğinde yaklaşık 2.5 GB model indirilebilir ve 8-bit biçimine dönüştürülür. Bu biraz zaman ve RAM gerektirir. Daha sonra önbellekten kullanılır. Hata olursa OPUS'a geri dönülür.
 - NLLB her cümlede OPUS'tan daha iyi olmak zorunda değildir; özellikle teknik cümlelerde ikisini karşılaştır. NLLB'nin lisansı CC BY-NC 4.0 (ticari olmayan kullanım).
