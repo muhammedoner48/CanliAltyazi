@@ -1,84 +1,122 @@
 # Canlı Altyazı · v0.2
 
-İngilizce videoları gerçek zamanlı Türkçe altyazıya dönüştüren Windows masaüstü uygulaması. Mikrofon yerine varsayılan Windows ses çıkışını dinler. Çeviri yerelde yapılır.
+Windows’ta İngilizce videoları Türkçe altyazıyla izle. **Canlı çeviri** bilgisayarında çalan sesi dinler. **Video linki** altyazıyı önceden hazırlar, tarayıcıdaki oynatmayı takip eder ve Türkçe SRT dosyası oluşturur.
 
-## v0.1'den güncelleme
+Konuşma tanıma ve çeviri bilgisayarında çalışır. İlk kurulum, model indirmeleri ve video bağlantılarına erişim için internet gerekir.
 
-1. Eski uygulamayı ve terminalini kapat.
-2. ZIP'in içindeki CanliAltyazi klasöründeki tüm dosyaları eski CanliAltyazi klasörüne kopyala. Windows sorarsa mevcut dosyaları değiştir. Mevcut .venv klasörünü silme.
-3. `GPU_KUR.bat` dosyasını çalıştır (isteğe bağlı ama GTX 1650 için önerilir). İnternet gerektirir; yaklaşık 1 GB veya daha fazla paket indirebilir, diskte birkaç GB boş alan gerekir. NVIDIA sürücüsünün güncel olması gerekir. Sistem sürücülerini değiştirmez, CUDA kütüphanelerini proje ortamına kurar.
-4. `BASLAT.bat` ile aç ve pencere başlığından v0.2 olduğuna bak.
+## Son güncellemeler
 
-İlk kez kuruyorsan ZIP'i çıkart, **Python 3.11 veya 3.12 64 bit** kur, `KUR.bat` çalıştır ve sonra yukarıdaki 3. adımdan devam et.
+- **Video bağlantısından çeviri** — Yayıncının İngilizce altyazısına öncelik verilir. Hazır bir metin bulunduğunda konuşma tanıma adımı atlanır.
+- **Zaman çubuğu ve önizleme** — Hazırlanan altyazı sayısını ve toplam süreyi görebilirsin. Duraklatıp kaydırıcıyı sürükleyerek Türkçe çeviriyi İngilizce kaynakla karşılaştırabilirsin.
+- **Uzun cümleler için okuma süresi** — Canlı çeviride yeni cümleler sıraya girer. Okuma hızını değiştirebilir veya **Canlıya dön** ile en son cümleye geçebilirsin.
+- **Kişisel görünüm ve teknik terimler** — Altyazının görünümünü kaydedebilir, özel adlar için ipucu verebilir ve yazılım komutlarını çeviride koruyabilirsin.
+- **Daha hızlı işlem** — NVIDIA GPU ile konuşma tanıma ve CPU’da önbelleğe alınan OPUS INT8 çevirisi birlikte çalışır. GTX 1650 testinde kayıt başına ortalama işlem süresi 925 ms’den 299 ms’ye indi.
 
-## Önerilen ayarlar (GTX 1650 / 16 GB RAM)
+## Kurulum
 
-| Ayar | GPU çalışıyorsa | CPU ile hızlı deneme |
+1. Windows’a **64 bit Python 3.11 veya 3.12** kur. Projeyi ZIP olarak indirdiysen klasöre çıkar.
+2. **`KUR.bat`** dosyasını çalıştır. Kurulum, proje klasöründe `.venv` oluşturur ve gerekli paketleri indirir.
+3. NVIDIA ekran kartın varsa isteğe bağlı olarak **`GPU_KUR.bat`** çalıştır. Güncel NVIDIA sürücüsü, 1 GB’tan fazla indirme ve birkaç GB boş alan gerekebilir. CUDA kütüphaneleri proje ortamına kurulur.
+4. **`BASLAT.bat`** ile uygulamayı aç. Seçtiğin modeller ilk kullanımda indirilir.
+
+<details>
+<summary>Mevcut kurulumu güncelleme</summary>
+
+Uygulamayı ve terminalini kapat. Git ile kurduysan `git pull --ff-only` çalıştır. ZIP kullanıyorsan güncel dosyaları mevcut proje klasörüne kopyala. `.venv` klasörünü koru.
+
+Proje klasöründe PowerShell açıp bağımlılıkları güncelle.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Ardından `BASLAT.bat` ile uygulamayı yeniden aç.
+
+</details>
+
+## Nasıl kullanılır?
+
+### YouTube veya video bağlantısı
+
+1. **Çeviri ayarları** sekmesinden konuyu ve çeviri modelini seç. Yazılım dışındaki videolarda **Genel** seçeneğini kullan.
+2. **Video linki** sekmesine bir YouTube bağlantısı veya doğrudan video adresi yapıştır. **Hazırla**’ya bas.
+3. Hazırlık bitince **Videoyu aç** ile tarayıcıda oynatmayı başlat ve uygulamada **Eşleştir**’e bas. Uygulama, Windows’un aynı başlıkla bildirdiği medya oturumunun zamanını izler.
+4. Tarayıcı oynatma konumunu paylaşmıyorsa kaydırıcıyı videodaki zamana getir ve **Elle başlat**’a bas.
+
+**SRT kaydet** ile oynatmaya başlamadan da dosyayı alabilirsin. Altyazılar bellekte tutulur. Bağlantıyı değiştirmeden veya uygulamayı kapatmadan önce saklamak istediğin çeviriyi kaydet.
+
+Uygulama önce yayıncının, ardından varsa otomatik oluşturulmuş İngilizce altyazıyı dener. Okunabilir metin bulamazsa sesi veya ses içeren videoyu geçici bir klasöre indirip Whisper ile işler. Bu modda altyazılar videonun zaman kodlarını izler.
+
+### Canlı çeviri
+
+1. **Çeviri ayarları** sekmesinde **Başlat**’a bas. **Dinleniyor** yazısını bekle.
+2. Videoyu oynat. Uygulama varsayılan Windows ses çıkışını dinlediği için diğer uygulamaların sesi de çeviriye karışabilir.
+3. **Altyazı görünümü** sekmesinden yazı tipini, boyutu, renkleri, opaklığı, genişliği ve konumu ayarla. **İngilizceyi de göster** kaynak metni ikinci satıra ekler.
+
+Görünümü önceden kontrol etmek için dinlemeye başlamadan **Ekranda dene**’ye bas. Altyazıyı fareyle sürükleyebilirsin. Görünüm değişiklikleri anında uygulanır ve pencereyi kapattığında kaydedilir.
+
+**Okuma hızı** metnin ekranda kalacağı en kısa süreyi belirler. Örneğin 102 karakterlik bir çeviri **Normal** hızda 6 saniye, **Yavaş** hızda yaklaşık 8 saniye görünür. **Sessizlikte gizle** bu süre dolana kadar bekler.
+
+## Önerilen ayarlar
+
+| Ayar | İlk deneme | Ne zaman değiştirmeli? |
 | --- | --- | --- |
-| Konuşma modeli | small.en | base.en |
-| İşlem aygıtı | Otomatik | CPU |
-| Ses bloğu | 2.5 sn | 2.5 sn |
-| Ses hassasiyeti | Normal | Normal |
-| Çeviri modeli | OPUS (önce dene) | OPUS |
-| Konuşma konusu | Yazılım (teknik video) | Yazılım (teknik video) |
+| Konuşma modeli | `base.en` | İngilizce metinde sık hata varsa özellikle GPU ile `small.en` dene. |
+| İşlem aygıtı | Otomatik | GPU ile sorun yaşarsan CPU’yu seç. |
+| Ses bloğu | 2,5 sn | Daha düşük gecikme için 2 sn, sık bölünen cümleler için 3–4 sn dene. |
+| Ses hassasiyeti | Normal | Kısık konuşmalar kaçıyorsa Yüksek’i dene. |
+| Çeviri modeli | OPUS | İngilizce doğru ama çeviri zayıfsa NLLB ile karşılaştır. |
+| Konuşma konusu | Genel | Yazılım eğitimlerinde Yazılım’ı seç. |
 
-Önce GPU'yu doğrula: uygulamada "Konuşma: NVIDIA GPU" yazmalı. GPU kütüphanesi veya sürücü eksikse açıklama ekranda gösterilir. GPU kullanılamazsa CPU'ya dönülür. "GPU kontrolü başarılı" yalnızca kütüphane/aygıt kontrolünün geçtiğini ifade eder; gerçek çıkarım hızı ilk videoda ölçülür.
+**Terim ipuçları** alanına `GitHub, Docker, PostgreSQL` gibi isimleri virgülle ayırarak yaz. Bu ipuçları Whisper’a yardımcı olur. Yazılım modunda uygulama `git status` ve `npm install` gibi komutları çeviride korumaya çalışır.
 
-**OPUS ile hızlı çeviri** için çeviri modeli olarak OPUS seç. Uygulama ilk kullanımda modeli CPU için 8 bit biçimine dönüştürür ve yaklaşık 240 MB ek disk alanı kullanır. Sonraki açılışlarda hazır modeli kullanır. Kontrol penceresinde `OPUS INT8 (CPU)` yazdığında hızlandırma etkindir. Dönüşüm veya yükleme başarısız olursa uygulama standart OPUS modeline döner.
+Canlı çeviride kısa duraklar ve önceki sözcükler cümle sınırlarını bulmaya yardımcı olur. Kesintisiz konuşmada ses blokları 0,4 saniye örtüşür. Uygulama, yarım kalan bazı cümleleri devamı geldiğinde birleştirip yeniden çevirir.
 
-## Video bağlantısından Türkçe altyazı
+<details>
+<summary>GPU kullanımı ve çeviri modelleri</summary>
 
-1. **Çeviri ayarları** sekmesinde konuşma konusunu ve çeviri modelini seç. Teknik olmayan videolar için **Genel** seçeneğini kullan.
-2. **Video linki** sekmesine bir YouTube bağlantısı veya doğrudan video adresi yapıştır ve **Hazırla**’ya bas. Uygulama önce yayıncının İngilizce altyazısını, sonra varsa otomatik İngilizce altyazıyı dener. Okunabilir altyazı bulamazsa geçici olarak ses dosyasını veya ses içeren videoyu indirir ve Whisper ile işler.
-3. **Videoyu aç** ile videoyu tarayıcıda oynat ve **Eşleştir**’e bas. Uygulama Windows’ta aynı başlığı taşıyan medya oturumunun zamanını izler. Tarayıcı zaman bilgisini paylaşmıyorsa **Elle başlat**’ı ve kaydırıcıyı kullan.
-4. Dosyayı saklamak için **SRT kaydet**’e bas. Hazırlanan altyazı pencere kapanana veya bağlantı değişene kadar bellekte tutulur.
+- **NVIDIA GPU** — Kurulumdaki kontrol aygıtı ve kütüphaneleri sınar. Canlı çeviride `Konuşma: NVIDIA GPU` yazısını görmen Whisper’ın GPU kullandığını gösterir. GPU kullanılamazsa uygulama CPU’ya döner.
+- **OPUS** — İlk kullanımda CPU için 8 bit biçimine dönüştürülür. Önbellek yaklaşık 240 MB ek alan kullanır. `OPUS INT8 (CPU)` yazısı hızlandırmanın etkin olduğunu gösterir. Dönüşüm veya yükleme başarısız olursa standart OPUS kullanılır.
+- **NLLB** — İlk kullanımda yaklaşık 2,5 GB indirme ve 8 bit dönüşüm gerekebilir. Sonraki kullanımlarda model önbellekten yüklenir. Hata durumunda uygulama OPUS’a döner. NLLB ticari olmayan kullanım için lisanslıdır.
 
-Video modunda altyazılar zaman kodlarına göre değişir. Canlı ses modundaki okuma sırası burada devreye girmez. Bağlantı erişimi için internet gerekir. Site kısıtlamaları, oturum gerektiren içerikler ve canlı yayınlar işlemeyi engelleyebilir. YouTube için güncel Node.js veya Deno gerekebilir.
+</details>
 
-Mevcut kurulumunu güncelliyorsan proje klasöründe `.venv\Scripts\python.exe -m pip install -r requirements.txt` çalıştır.
+## Performans
 
-## Altyazıyı özelleştirme
+Windows’ta altı sentetik İngilizce kaydı, modeller ısındıktan sonra üçer tur işledik. `base.en` ve **Genel** ayarlarıyla CPU ve Otomatik modlarını dönüşümlü olarak ölçtük. OPUS INT8 her iki modda da CPU’da çalıştı.
 
-**Altyazı görünümü** sekmesinden yazı tipini, boyutunu, renkleri, opaklığı, genişliği ve konumu değiştirebilirsin. **İngilizceyi de göster** seçeneği kaynak metni ikinci satıra ekler. Dinlemeye başlamadan önce **Ekranda dene** ile örnek altyazıyı açıp sürükleyebilirsin. Görünüm ayarları canlı yayında da uygulanır ve pencere kapatıldığında kaydedilir.
-
-**Okuma hızı** her altyazının en az ne kadar görüneceğini belirler. Örneğin 102 karakterlik bir metne Normal hızda 6 saniye, Yavaş hızda yaklaşık 8 saniye ayrılır. Bu sırada gelen çeviriler sırayla gösterilir. **Canlıya dön** bekleyenleri atlayıp en yeni çeviriyi açar. **Sessizlikte gizle** son altyazıyı okuma süresi dolduktan sonra gizleyebilir.
-
-## Çeviri kalitesini artırmak
-
-- Yazılım konusunu seçersen Whisper'a Bash, Git, terminal, array, function gibi terimler için ipucu verilir. Uygulama `git status` ve `npm install` gibi yaygın komutları Türkçe çeviride korumaya çalışır. Diğer videolarda Genel seç.
-- **Çeviri ayarları → Terim ipuçları** alanına videoda geçen özel adları ve teknik terimleri virgülle ayırarak yazabilirsin. Bu ipuçları İngilizce konuşma tanımaya yardımcı olur.
-- Kontrol penceresinde algılanan İngilizce cümleyi görebilirsin. İngilizce yanlışsa small.en dene. İngilizce doğru ama Türkçe hatalıysa çeviri modelini NLLB ile karşılaştır.
-- NLLB, alternatif bir yerel çeviri modeli. İlk seçildiğinde yaklaşık 2.5 GB model indirilebilir ve 8-bit biçimine dönüştürülür. Bu biraz zaman ve RAM gerektirir. Daha sonra önbellekten kullanılır. Hata olursa OPUS'a geri dönülür.
-- NLLB her cümlede OPUS'tan daha iyi olmak zorunda değildir; özellikle teknik cümlelerde ikisini karşılaştır. NLLB'nin lisansı CC BY-NC 4.0 (ticari olmayan kullanım).
-- Bloklar kısaltıldı; kısa duraklarda konuşma daha erken işlenir. Sürekli konuşma kesilirse 0.4 saniye ses örtüşmesi ve önceki sözcükler tanımaya yardımcı olur. Kesilen bazı cümleler devamı geldiğinde yeniden birleştirilip çevrilir.
-- Gecikme yüksekse model base.en veya blok 2 saniye seçilebilir. Ancak çok kısa bloklar çeviri bağlamını azaltabilir; anlam kalitesi kötüyse 3–4 saniye deneyebilirsin.
-- Yeni ekranda blok başından itibaren ve son sesten itibaren geçen süre ayrı gösterilir. Bunlar ses yakalama zamanına dayanan yaklaşık ölçümlerdir; tüm cümlenin başından gecikmeyi kapsamayabilir.
-
-## Sınırlamalar
-
-Sıfır gecikme mümkün değildir. İşlem hızı donanıma bağlıdır; eski bloklar geride kalırsa atlanabilir. Kısa bloklar cümleleri kesebilir, otomatik çeviride teknik terimler hâlâ hatalı olabilir. Yalnızca varsayılan ses çıkışı dinlenir, diğer uygulamaların sesi de karışabilir. Ses aygıtı değişirse uygulamayı durdurup tekrar başlat. Bazı özel tam ekran uygulamalarda altyazı gözükmeyebilir; tarayıcı pencereli veya kenarlıksız tam ekran kullan.
-
-NLLB performansı henüz ölçülmedi. Hata alırsan ekran görüntüsü ve `hata.log` içeriği ile sorunu teşhis edebilirsin.
-
-## GTX 1650 ile performans testi
-
-Windows'ta `base.en` ve Genel konu ayarıyla altı sentetik İngilizce kaydı üçer tur işledik. Modeller ısındıktan sonra aynı kayıtları CPU ve Otomatik modlarında dönüşümlü olarak ölçtük. Otomatik modda Whisper GTX 1650'yi kullandı. OPUS INT8 her iki modda da CPU'da çalıştı.
-
-| Kayıt başına ortalama süre | CPU | Otomatik (GTX 1650) |
+| Kayıt başına ortalama | CPU | Otomatik (GTX 1650) |
 | --- | ---: | ---: |
 | Konuşma tanıma | 818 ms | 186 ms |
 | Türkçeye çeviri | 107 ms | 113 ms |
-| Toplam işlem | 925 ms | 299 ms |
+| **Toplam işlem** | **925 ms** | **299 ms** |
 
-18 karşılaştırmanın tümünde İngilizce ve Türkçe metinler iki modda da aynıydı. Canlı videoda ses bloğunun dolması ve altyazının ekrana çizilmesi ayrıca zaman alır.
+18 karşılaştırmanın tamamında iki mod aynı İngilizce ve Türkçe metinleri üretti. Bu süreler ses bloğunun dolmasını ve ekrana çizimi kapsamıyor. Uygulama canlı kullanımda blok başından ve son sesten itibaren geçen süreleri ayrı gösterir.
 
-## Kaynaklar
+**Video bağlantısı denemesinde** yayıncının İngilizce altyazısı bulunan 25 dakika 24 saniyelik bir video için OPUS INT8 ile 432 Türkçe altyazı yaklaşık 95 saniyede hazırlandı. Ses tanıma gerektiren videolarda süre değişir.
 
-- [Faster Whisper](https://github.com/SYSTRAN/faster-whisper)
-- [CTranslate2](https://opennmt.net/CTranslate2/guides/transformers.html)
+## Sorun giderme
+
+| Sorun | Öneri |
+| --- | --- |
+| Ses gelmiyor | Windows’un varsayılan çıkışını kontrol et. Aygıt değiştiyse dinlemeyi durdurup yeniden başlat. |
+| Altyazı görünmüyor | Pencereli veya kenarlıksız tam ekran modunu dene. |
+| Çeviri geride kalıyor | **Canlıya dön** ile bekleyenleri geç. İşlem yetişmiyorsa `base.en` veya `tiny.en` dene. Eski ses blokları yoğunlukta atlanabilir. |
+| Video açılamıyor | Tek bir kayıtlı video bağlantısı kullan. Canlı yayınlar, oturum gereksinimleri ve site kısıtlamaları erişimi engelleyebilir. YouTube için güncel Node.js veya Deno gerekebilir. |
+| Uygulama hata veriyor | Proje klasöründeki `hata.log` dosyasını kontrol et. |
+
+## Testleri çalıştırma
+
+Kurulumdan sonra proje klasöründe PowerShell ile çalıştırabilirsin.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+## Kullanılan araçlar ve modeller
+
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) ve [CTranslate2](https://opennmt.net/CTranslate2/guides/transformers.html)
 - [OPUS İngilizce-Türkçe](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-tr) — CC BY 4.0
 - [NLLB-200 600M](https://huggingface.co/facebook/nllb-200-distilled-600M) — CC BY-NC 4.0
-- [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch)
+- [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch) ve [yt-dlp](https://github.com/yt-dlp/yt-dlp)
 - [NVIDIA CUDA kütüphaneleri](https://pypi.org/project/nvidia-cudnn-cu12/)
-
-Model ağırlıkları ve Python kütüphaneleri ZIP'e dahil değildir. İlk kurulumda indirilir.

@@ -177,6 +177,7 @@ class VideoPanel:
         self.url = tk.StringVar()
         self.title = tk.StringVar()
         self.elapsed = tk.StringVar(value="00:00:00")
+        self.total = tk.StringVar(value="--:--:--")
         body = tk.Frame(parent, bg=BG)
         body.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(12, 0))
         label(body, "YouTube veya video bağlantısı", 13, MUTED).pack(anchor="w")
@@ -190,6 +191,7 @@ class VideoPanel:
         track = tk.Frame(body, bg=BG)
         track.pack(fill="x", pady=10)
         label(track, textvariable=self.elapsed, size=13, color=MINT).pack(side="left", padx=(0, 10))
+        label(track, textvariable=self.total, size=13, color=MUTED).pack(side="right", padx=(10, 0))
         self.slider = ttk.Scale(track, variable=self.position, from_=0, to=1, command=self.seek)
         self.slider.pack(side="left", fill="x", expand=True)
         actions = tk.Frame(body, bg=BG)
@@ -210,9 +212,7 @@ class VideoPanel:
     def link_changed(self, *_):
         if self.result and self.url.get().strip() != self.result.url:
             self.pause()
-            self.result = None
-            self.position.set(0)
-            self.elapsed.set("00:00:00")
+            self.load(None)
             self.set_busy(False)
             self.app.status.set("Yeni video için Hazırla’ya bas.")
             self.app.render()
@@ -231,7 +231,8 @@ class VideoPanel:
 
     def load(self, result):
         self.result = result
-        self.slider.config(to=result.duration)
+        self.slider.config(to=result.duration if result else 1)
+        self.total.set(timestamp(result.duration)[:8] if result else "--:--:--")
         self.position.set(0)
         self.elapsed.set("00:00:00")
 
@@ -280,6 +281,7 @@ class VideoPanel:
         else:
             if self.position.get() >= self.result.duration:
                 self.position.set(0)
+                self.elapsed.set("00:00:00")
             self.started = time.monotonic() - self.position.get() / 1000
             self.play.config(text="Duraklat")
             self.app.status.set("Altyazı elle oynatılıyor.")
@@ -289,6 +291,8 @@ class VideoPanel:
         self.elapsed.set(timestamp(float(value))[:8])
         if self.started is not None:
             self.started = time.monotonic() - float(value) / 1000
+        elif self.result and not self.clock:
+            self.app.render()
 
     def tick(self):
         if self.clock:
@@ -553,8 +557,8 @@ class App:
         elif self.worker and not self.testing:
             text, source = "Konuşma bekleniyor…", "—"
         elif self.tab == 2 and self.video.result and not self.testing:
-            first = self.video.result.cues[0]
-            text, source = first.text, first.source
+            cue = self.video.result.at(self.video.position.get())
+            text, source = (cue.text, cue.source) if cue else ("Bu konumda altyazı yok.", "—")
         else:
             text, source = SAMPLE
         self.source.configure(state="normal", height=2 if len(source) > 75 else 1)
@@ -632,7 +636,7 @@ class App:
         if cancelled and not self.error:
             self.status.set("Video hazırlama iptal edildi.")
         elif not self.error and self.video.result and self.tab == 2:
-            self.status.set("Hazır. Videoyu açıp Eşleştir’e bas veya SRT dosyasını kaydet.")
+            self.status.set(f"{len(self.video.result.cues)} altyazı hazır. Videoyu açıp Eşleştir’e bas veya SRT kaydet.")
         elif not self.error:
             self.status.set("Durduruldu. Yeniden başlatabilirsin.")
         self.engine.set("")

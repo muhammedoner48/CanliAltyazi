@@ -1,0 +1,46 @@
+import tkinter as tk
+import unittest
+from unittest.mock import patch
+
+from main import App
+from video import Cue, Video
+
+
+class VideoPanelTests(unittest.TestCase):
+    def test_seek_pause_and_change_link(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        with patch("main.Overlay"):
+            app = App(root)
+        app.select_tab(2)
+        panel = app.video
+        panel.url.set("https://example.org/video")
+        panel.load(Video(panel.url.get(), "Test", 65000, [
+            Cue(0, 1000, "One", "Bir"), Cue(3000, 5000, "Two", "İki"),
+        ]))
+        app.finish()
+        self.assertEqual(panel.total.get(), "00:01:05")
+        self.assertEqual(app.preview.content[:2], ("Bir", "One"))
+
+        panel.slider.set(3500)
+        self.assertEqual(panel.elapsed.get(), "00:00:03")
+        self.assertEqual(app.preview.content[:2], ("İki", "Two"))
+        app.overlay.show.assert_not_called()
+        with patch("main.time.monotonic", return_value=10):
+            panel.toggle()
+            panel.tick()
+            panel.toggle()
+        self.assertFalse(panel.playing)
+        self.assertEqual(app.preview.content[:2], ("İki", "Two"))
+        panel.slider.set(5000)
+        self.assertEqual(app.preview.content[1], "—")
+
+        panel.url.set("")
+        self.assertIsNone(panel.result)
+        self.assertEqual(panel.total.get(), "--:--:--")
+        self.assertEqual(panel.elapsed.get(), "00:00:00")
+        self.assertTrue(panel.slider.instate(["disabled"]))
