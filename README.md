@@ -40,7 +40,19 @@
 
 Sıfır gecikme mümkün değildir. İşlem hızı donanıma bağlıdır; eski bloklar geride kalırsa atlanabilir. Kısa bloklar cümleleri kesebilir, otomatik çeviride teknik terimler hâlâ hatalı olabilir. Yalnızca varsayılan ses çıkışı dinlenir, diğer uygulamaların sesi de karışabilir. Ses aygıtı değişirse uygulamayı durdurup tekrar başlat. Bazı özel tam ekran uygulamalarda altyazı gözükmeyebilir; tarayıcı pencereli veya kenarlıksız tam ekran kullan.
 
-v0.2 kaynak kodu ve bağımsız ses/bağlam testleri kontrol edildi; Windows'ta gerçek NVIDIA GPU ve NLLB çıkarımı henüz ölçülmedi. Hata alırsan ekran görüntüsü ve hata.log içeriği ile sorunu teşhis edebilirsin.
+NLLB performansı henüz ölçülmedi. Hata alırsan ekran görüntüsü ve `hata.log` içeriği ile sorunu teşhis edebilirsin.
+
+## GTX 1650 ile performans testi
+
+Windows'ta `base.en` ve Genel konu ayarıyla altı sentetik İngilizce kaydı üçer tur işledik. Modeller ısındıktan sonra aynı kayıtları CPU ve Otomatik modlarında dönüşümlü olarak ölçtük. Otomatik modda Whisper GTX 1650'yi kullandı. OPUS INT8 her iki modda da CPU'da çalıştı.
+
+| Kayıt başına ortalama süre | CPU | Otomatik (GTX 1650) |
+| --- | ---: | ---: |
+| Konuşma tanıma | 818 ms | 186 ms |
+| Türkçeye çeviri | 107 ms | 113 ms |
+| Toplam işlem | 925 ms | 299 ms |
+
+18 karşılaştırmanın tümünde İngilizce ve Türkçe metinler iki modda da aynıydı. Canlı videoda ses bloğunun dolması ve altyazının ekrana çizilmesi ayrıca zaman alır.
 
 ## Kaynaklar
 
