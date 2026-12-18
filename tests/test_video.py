@@ -10,6 +10,68 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from video import Cancelled, Cue, Video, english_track, media_position, parse_track, prepare, sentences
+from video import review_translations
+
+
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.cues = [
+            Cue(0, 2000, "There's a river.", "Nehir var."),
+            Cue(2100, 3800, "We sat on the bank.", "Bankada oturduk."),
+            Cue(3900, 5500, "Cold water.", "Soğuk su."),
+        ]
+        self.engine = Mock(glossary={})
+        self.engine.translate.return_value = "Nehir var. [1] Kıyıda oturduk. [2] Soğuk su."
+        self.engine.prefers_revision.return_value = True
+
+    def review(self):
+        return review_translations(self.engine, self.cues, Mock(), Mock())
+
+    def test_revision_uses_both_neighbors_and_keeps_timing(self):
+        result, status = self.review()
+        self.engine.prefers_revision.assert_called_once_with(
+            "There's a river. [1] We sat on the bank. [2] Cold water.",
+            "Nehir var. [1] Bankada oturduk. [2] Soğuk su.",
+            "Nehir var. [1] Kıyıda oturduk. [2] Soğuk su.")
+        self.assertEqual(result[1], Cue(2100, 3800, "We sat on the bank.",
+                                        "Kıyıda oturduk.", "Bankada oturduk."))
+        self.assertIn("1 değişiklik", status)
+        self.assertIn("Kıyıda oturduk.", Video("", "", 5500, result).srt())
+        self.assertEqual(self.cues[1].text, "Bankada oturduk.")
+
+    def test_weak_score_or_broken_alignment_preserves_first_pass(self):
+        self.engine.prefers_revision.return_value = False
+        self.assertEqual(self.review()[0], self.cues)
+        self.engine.prefers_revision.return_value = True
+        for bad in ("Eksik", "A [2] Bozuk çeviri [1] B", "A [1] 7 kişi oturdu. [2] B"):
+            self.engine.translate.return_value = bad
+            self.assertEqual(self.review()[0], self.cues)
+
+    def test_glossary_and_scene_breaks(self):
+        self.engine.glossary = {"bank": "kıyı"}
+        self.assertEqual(self.review()[0], self.cues)
+        self.engine.glossary = {}
+        self.cues = [self.cues[0], self.cues[2]]
+        self.engine.reset_mock()
+        self.review()
+        self.engine.translate.assert_not_called()
+
+    def test_single_line_preserves_translation(self):
+        self.cues = self.cues[:1]
+        result, status = self.review()
+        self.assertEqual(result, self.cues)
+        self.assertIn("Komşu satır", status)
+        self.engine.translate.assert_not_called()
+
+    def test_cancel_propagates_and_failure_preserves_translations(self):
+        self.engine.translate.side_effect = Cancelled()
+        with self.assertRaises(Cancelled):
+            self.review()
+        self.engine.translate.side_effect = RuntimeError()
+        with self.assertLogs(level="ERROR"):
+            result, status = self.review()
+        self.assertEqual(result, self.cues)
+        self.assertIn("tamamlanamadı", status)
 
 
 class VideoTests(unittest.TestCase):

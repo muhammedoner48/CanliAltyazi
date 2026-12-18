@@ -334,6 +334,34 @@ class Models:
 
         return TERM_MARKER.sub(restore, translated)
 
+    def prefers_revision(self, source, original, revision):
+        """Compare both Turkish readings under the same English context."""
+        inputs = self.tokenizer(source)
+        if len(inputs.input_ids) > 240:
+            return False
+        if self.translation == "OPUS":
+            batch = self.tokenizer([source, source], text_target=[original, revision],
+                                   return_tensors="pt", padding=True)
+            labels = batch.labels
+            with self.torch.inference_mode():
+                logits = self.translator(**batch).logits.log_softmax(-1)
+                values = logits.gather(-1, labels.unsqueeze(-1)).squeeze(-1)
+                mask = labels.ne(self.tokenizer.pad_token_id)
+                before, after = ((values * mask).sum(1) / mask.sum(1)).tolist()
+        else:
+            tokens = self.tokenizer.convert_ids_to_tokens
+            targets = []
+            for text in (original, revision):
+                if self.translation == "NLLB":
+                    target = ["tur_Latn", *tokens(self.tokenizer.encode(text, add_special_tokens=False)), "</s>"]
+                else:
+                    target = tokens(self.tokenizer(text_target=text).input_ids)
+                targets.append(target)
+            scores = self.translator.score_batch([tokens(inputs.input_ids)] * 2, targets)
+            before, after = (sum(s.log_probs) / len(s.log_probs) for s in scores)
+        # Small differences are often just a stylistic paraphrase.
+        return after > before + 0.02
+
     def _translate(self, text):
         if self.translation in ("OPUS INT8", "NLLB"):
             if self.translation == "NLLB":

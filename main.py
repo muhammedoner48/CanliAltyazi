@@ -190,6 +190,12 @@ class VideoPanel:
         label(heading, "YouTube veya video bağlantısı", 13, MUTED).pack(side="left")
         self.edit = button(heading, "Çeviriyi düzelt", self.review, BG, MINT)
         self.edit.pack(side="right")
+        self.check_translation = tk.BooleanVar(value=True)
+        self.check_button = tk.Checkbutton(
+            heading, text="Yapay zekâ ile ikinci kontrol", variable=self.check_translation,
+            font=("Segoe UI", -13), bg=BG, fg=TEXT, selectcolor=FIELD,
+            activebackground=BG, activeforeground=MINT, cursor="hand2", bd=0)
+        self.check_button.pack(side="right", padx=10)
         box = tk.Frame(body, bg=FIELD, highlightthickness=1, highlightbackground=BORDER)
         box.pack(fill="x", pady=(5, 10))
         self.link = tk.Entry(box, textvariable=self.url, bg=FIELD, fg=TEXT, insertbackground=MINT, bd=0,
@@ -242,6 +248,7 @@ class VideoPanel:
         return self.started is not None or self.clock is not None
 
     def set_busy(self, busy):
+        self.check_button.config(state="disabled" if busy else "normal")
         self.dub_button.config(state="disabled" if busy else "normal")
         self.link.config(state="disabled" if busy else "normal")
         state = "disabled" if busy or not self.result else "normal"
@@ -265,6 +272,7 @@ class VideoPanel:
         cues = self.result.cues
         index = max(0, bisect_right(cues, self.position.get(), key=lambda c: c.start) - 1)
         drafts = {}
+        changes = [i for i, cue in enumerate(cues) if cue.original]
         window = tk.Toplevel(self.app.root, bg=BG, padx=20, pady=18)
         window.title("Çeviriyi düzelt")
         window.transient(self.app.root)
@@ -273,7 +281,11 @@ class VideoPanel:
         english = tk.Text(window, width=62, height=4, bg=BG, fg=MUTED, bd=0,
                           wrap="word", font=("Segoe UI", -15))
         english.pack(fill="x", pady=10)
-        label(window, "Türkçe", 14, MINT, True).pack(anchor="w")
+        comparison = tk.Frame(window, bg=BG)
+        comparison.pack(fill="x")
+        label(comparison, "Türkçe", 14, MINT, True).pack(side="left")
+        first = label(window, "", 13, MUTED, wraplength=510, justify="left")
+        first.pack(anchor="w")
         editor = tk.Text(window, width=62, height=4, bg=FIELD, fg=TEXT, insertbackground=MINT,
                          wrap="word", font=("Segoe UI", -16), undo=True, padx=8, pady=6)
         editor.pack(fill="both", expand=True, pady=10)
@@ -283,6 +295,8 @@ class VideoPanel:
 
         def show():
             cue = cues[index]
+            first.config(text=f"İlk çeviri · {cue.original}" if cue.original else "")
+            restore.config(state="normal" if cue.original else "disabled")
             heading.config(text=f"İngilizce   ·   {index+1} / {len(cues)}   ·   {timestamp(cue.start)[:8]}")
             english.config(state="normal")
             english.delete("1.0", "end")
@@ -295,6 +309,10 @@ class VideoPanel:
             previous.config(state="normal" if index else "disabled")
             following.config(state="normal" if index+1 < len(cues) else "disabled")
 
+        def restore_first():
+            editor.delete("1.0", "end")
+            editor.insert("1.0", cues[index].original)
+
         def move(step):
             nonlocal index
             text = " ".join(editor.get("1.0", "end").split())
@@ -302,6 +320,10 @@ class VideoPanel:
                 messagebox.showwarning("Boş altyazı", "Türkçe metin boş kalamaz.", parent=window)
                 return
             drafts[index] = text
+            if step is None:
+                index = next((i for i in changes if i > index), changes[0])
+                show()
+                return
             if step:
                 index += step
                 show()
@@ -312,6 +334,11 @@ class VideoPanel:
             self.slider.set(cues[index].start)
             self.app.status.set("Düzeltmeler uygulandı. Dosyaya yazmak için SRT kaydet’e bas.")
 
+        restore = button(comparison, "İlk çeviriyi kullan", restore_first, BG, MINT)
+        if changes:
+            restore.pack(side="right")
+            button(comparison, f"Değişiklikleri gez ({len(changes)})",
+                   lambda: move(None), BG, MINT).pack(side="right")
         previous = button(row, "Önceki", lambda: move(-1))
         previous.pack(side="left")
         following = button(row, "Sonraki", lambda: move(1))
@@ -711,7 +738,7 @@ class App:
         if self.tab == 2:
             self.video.title.set("Video bilgileri alınıyor…")
             self.worker = VideoWorker(self.events, self.video.link.get().strip(), model, mode,
-                                      translation, technical, hotwords)
+                                      translation, technical, hotwords, self.video.check_translation.get())
         else:
             self.worker = LiveWorker(
                 self.events, model, mode, float(self.duration.get()),
@@ -748,7 +775,8 @@ class App:
         if cancelled and not self.error:
             self.status.set("Video hazırlama iptal edildi.")
         elif not self.error and self.video.result and self.tab == 2:
-            self.status.set(f"{len(self.video.result.cues)} altyazı hazır. Videoyu açıp Eşleştir’e bas veya SRT kaydet.")
+            detail = self.video.result.review_status or "Videoyu açıp Eşleştir’e bas veya SRT kaydet."
+            self.status.set(f"{len(self.video.result.cues)} altyazı hazır. {detail}")
         elif not self.error:
             self.status.set("Durduruldu. Yeniden başlatabilirsin.")
         self.engine.set("")

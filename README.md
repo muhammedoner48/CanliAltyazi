@@ -6,6 +6,7 @@ Konuşma tanıma ve çeviri bilgisayarında çalışır. İlk kurulum, model ind
 
 ## Son güncellemeler
 
+- **Yapay zekâ ile ikinci kontrol** — Video bağlantılarında model, komşu satırları da okuyarak çeviriyi tekrar değerlendirir. Değişiklikleri tek tek inceleyip ilk çeviriyi geri alabilirsin.
 - **Çeviri kontrolü** — Video altyazılarını İngilizce kaynakla karşılaştırıp düzeltebilirsin. Terim sözlüğü hem canlı çeviride hem video bağlantılarında kullanılabilir.
 - **Türkçe dublaj** — Video bağlantısından hazırlanan çeviriyi Piper veya Windows sesiyle dinleyebilirsin. Canlı çeviri yalnızca altyazı gösterir.
 - **Video bağlantısından çeviri** — Yayıncının İngilizce altyazısına öncelik verilir. Hazır bir metin bulunduğunda konuşma tanıma adımı atlanır.
@@ -66,6 +67,14 @@ Ardından `BASLAT.bat` ile uygulamayı yeniden aç.
 **SRT kaydet** ile oynatmaya başlamadan da dosyayı alabilirsin. Altyazılar bellekte tutulur. Bağlantıyı değiştirmeden veya uygulamayı kapatmadan önce saklamak istediğin çeviriyi kaydet.
 
 **Çeviriyi düzelt** ile seçili konumdaki İngilizce cümleyi ve Türkçesini aç. **Önceki** ve **Sonraki** ile satırlar arasında geçiş yap. **Uygula** tüm düzenlemeleri oynatmaya, dublaja ve SRT çıktısına aktarır. **Vazgeç** açık pencerede yaptığın değişiklikleri iptal eder. Yeniden **Hazırla** işlemi düzenlemeleri değiştirebilir. Kalıcı bir kopya için **SRT kaydet**’i kullan.
+
+### İkinci çeviri kontrolü
+
+**Video linki** sekmesinde **Yapay zekâ ile ikinci kontrol** başlangıçta açıktır. Hızlı bir deneme için **Hazırla**’ya basmadan önce kapatabilirsin. Canlı çeviri bu ayardan etkilenmez.
+
+Uygulama ilk çeviriden sonra seçtiğin yerel modeli tekrar kullanır. Yakın zamanlı önceki ve sonraki İngilizce satırlarla birlikte yeni bir çeviri üretir. İki Türkçe seçeneği aynı bağlamda puanlar. Daha yüksek puan alan metin de hatalı olabilir. Satır ayrımı kaybolursa, sayılar değişirse veya puanlar birbirine çok yakınsa ilk çeviri korunur. Komutlar, sözlükle belirlenen terimler ve bazı olumsuz cümleler için otomatik değişiklik yapılmaz.
+
+Hazırlık bitince **Çeviriyi düzelt → Değişiklikleri gez** ile ilk metinle yeni metni karşılaştır. Gerekirse **İlk çeviriyi kullan** ve ardından **Uygula**’ya bas. Kontrol ek süre alır. Ayrı bir model indirmen veya altyazıları bir çevrimiçi çeviri servisine göndermen gerekmez.
 
 Uygulama önce yayıncının, ardından varsa otomatik oluşturulmuş İngilizce altyazıyı dener. Okunabilir metin bulamazsa sesi veya ses içeren videoyu geçici bir klasöre indirip Whisper ile işler. Bu modda altyazılar videonun zaman kodlarını izler.
 

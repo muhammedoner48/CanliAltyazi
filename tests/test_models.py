@@ -60,6 +60,16 @@ class TranslationTests(unittest.TestCase):
         self.engine.tokenizer.convert_tokens_to_ids.assert_called_once_with(["Kitap", "masada"])
         self.assertIsNone(self.engine.translator.translate_batch.call_args.kwargs["target_prefix"])
 
+    def test_review_compares_mean_token_scores_with_margin(self):
+        self.engine.translation = "OPUS INT8"
+        self.engine.tokenizer.return_value.input_ids = [1, 2]
+        score = self.engine.translator.score_batch
+        score.return_value = [SimpleNamespace(log_probs=[-0.5, -0.5]),
+                              SimpleNamespace(log_probs=[-0.49])]
+        self.assertFalse(self.engine.prefers_revision("English", "önce", "sonra"))
+        score.return_value[1].log_probs = [-0.4, -0.4, -0.4]
+        self.assertTrue(self.engine.prefers_revision("English", "önce", "sonra"))
+
     def test_nllb_removes_only_the_language_prefix(self):
         self.engine.translation = "NLLB"
         result = SimpleNamespace(hypotheses=[["tur_Latn", "Kitap", "masada"]])

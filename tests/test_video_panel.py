@@ -7,6 +7,30 @@ from video import Cue, Video
 
 
 class VideoPanelTests(unittest.TestCase):
+    def test_second_pass_can_be_disabled_and_original_restored(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        with patch("main.Overlay"):
+            app = App(root)
+        app.select_tab(2)
+        panel = app.video
+        self.assertTrue(panel.check_translation.get())
+        panel.check_button.invoke()
+        panel.url.set("https://example.org/demo")
+        with patch("main.VideoWorker.start"):
+            app.start()
+            self.assertFalse(app.worker.review)
+        panel.load(Video(panel.url.get(), "Test", 5000, [Cue(0, 5000, "Hi", "Selam", "Merhaba")]))
+        app.finish()
+        panel.edit.invoke()
+        dialog = root.grab_current()
+        for action in ("İlk çeviriyi kullan", "Uygula"):
+            next(b for row in dialog.winfo_children() for b in row.winfo_children()
+                 if isinstance(b, tk.Button) and b.cget("text") == action).invoke()
+        self.assertIn("Merhaba", panel.result.srt())
+        self.assertEqual(panel.result.at(100).text, "Merhaba")
+
     def test_review_updates_video_and_export_only_on_apply(self):
         root = tk.Tk()
         self.addCleanup(root.destroy)

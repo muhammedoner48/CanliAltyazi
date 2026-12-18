@@ -7,13 +7,13 @@ import re
 import tempfile
 import threading
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from context import unfinished, stitch
-from models import Models
+from models import COMMAND, Models
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,7 @@ class Cue:
     end: int
     source: str
     text: str = ""
+    original: str = ""
 
 
 @dataclass
@@ -30,6 +31,7 @@ class Video:
     title: str
     duration: int
     cues: list[Cue]
+    review_status: str = ""
 
     def at(self, position):
         index = bisect_right(self.cues, position, key=lambda cue: cue.start) - 1
@@ -175,7 +177,72 @@ class Cancelled(Exception):
     pass
 
 
-def prepare(url, size, mode, translation, technical, hotwords, notify, stopped):
+def review_line(engine, cues, index, check):
+    cue = cues[index]
+    # Do not rewrite commands or a user-specified translation.
+    if COMMAND.search(cue.source) or any(k in cue.source.casefold() for k in engine.glossary):
+        return cue
+    left = index
+    right = index + 1
+    if index and cue.start - cues[index-1].end <= 1800:
+        left -= 1
+    if right < len(cues) and cues[right].start - cue.end <= 1800:
+        right += 1
+    group = cues[left:right]
+    if len(group) < 2 or any(re.search(r"\[\s*\d+\s*\]", c.source) for c in group):
+        return cue
+
+    def join(lines):
+        return lines[0] + "".join(f" [{n}] {line}" for n, line in enumerate(lines[1:], 1))
+
+    source = join([c.source for c in group])
+    if len(source) > 300:
+        return cue
+    translated = engine.translate(source)
+    check()
+    markers = re.findall(r"\[\s*(\d+)\s*\]", translated)
+    if markers != [str(n) for n in range(1, len(group))]:
+        return cue
+    lines = [s.strip() for s in re.split(r"\[\s*\d+\s*\]", translated)]
+    new = lines[index-left]
+    if not all(lines) or new.casefold() == cue.text.casefold():
+        return cue
+    if not 0.5 <= len(new) / len(cue.text) <= 1.8:
+        return cue
+    if any(new == c.text for c in group if c is not cue):
+        return cue
+    if re.findall(r"\d+", cue.text) != re.findall(r"\d+", new):
+        return cue
+    if cue.text.endswith("?") != new.endswith("?"):
+        return cue
+    if re.search(r"\b(no|not|never|without|cannot)\b|n['’]t\b", cue.source, re.I):
+        return cue
+    revision = join(lines)
+    lines[index-left] = cue.text
+    if engine.prefers_revision(source, join(lines), revision):
+        return replace(cue, text=new, original=cue.text)
+    return cue
+
+
+def review_translations(engine, cues, notify, check):
+    if len(cues) < 2:
+        return cues, "Komşu satır bulunamadı. İlk çeviri korundu."
+    reviewed = []
+    for i in range(len(cues)):
+        check()
+        notify("status", f"Yapay zekâ çeviriyi kontrol ediyor  ·  {i+1} / {len(cues)}")
+        try:
+            reviewed.append(review_line(engine, cues, i, check))
+        except Cancelled:
+            raise
+        except Exception:
+            logging.exception("İkinci çeviri kontrolü tamamlanamadı")
+            return cues, "Kontrol tamamlanamadı. İlk çeviri korundu."
+    count = sum(bool(c.original) for c in reviewed)
+    return reviewed, f"İkinci kontrol tamamlandı  ·  {count} değişiklik"
+
+
+def prepare(url, size, mode, translation, technical, hotwords, notify, stopped, review=False):
     import yt_dlp
 
     def check():
@@ -238,15 +305,20 @@ def prepare(url, size, mode, translation, technical, hotwords, notify, stopped):
     check()
     if not translated:
         raise ValueError("Videodan çeviri üretilemedi.")
+    status = ""
+    if review:
+        translated, status = review_translations(engine, translated, notify, check)
+        check()
     duration = max(translated[-1].end, duration)
-    return Video(url, title, duration, translated)
+    return Video(url, title, duration, translated, status)
 
 
 class VideoWorker(threading.Thread):
-    def __init__(self, events, url, size, mode, translation, technical, hotwords):
+    def __init__(self, events, url, size, mode, translation, technical, hotwords, review=False):
         super().__init__(daemon=True)
         self.events = events
         self.settings = url, size, mode, translation, technical, hotwords
+        self.review = review
         self.stop_event = threading.Event()
 
     def notify(self, kind, message):
@@ -254,7 +326,7 @@ class VideoWorker(threading.Thread):
 
     def run(self):
         try:
-            result = prepare(*self.settings, self.notify, self.stop_event)
+            result = prepare(*self.settings, self.notify, self.stop_event, self.review)
             self.notify("video_ready", result)
         except Cancelled:
             pass
