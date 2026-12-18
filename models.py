@@ -12,11 +12,47 @@ _DLL_HANDLES = []
 _CONFIGURED = False
 
 COMMAND = re.compile(
-    r"\b(?:git (?:status|commit|push|pull|clone|checkout|add|diff|merge|init|log|fetch|rebase)"
+    r"`[^`\n]+`|\b\w+\s*(?:<=|>=|==|!=|<|>)\s*-?\d+(?:\.\d+)?\b"
+    r"|(?<=return )(?:true|false|null)\b"
+    r"|\b(?:pip (?:install|uninstall)|npm install) (?!and\b|or\b|to\b|in\b|on\b|the\b|for\b|with\b|is\b)"
+    r"[@\w][\w./-]*\b|\bpython3? [\w./-]+\.py\b"
+    r"|\b(?:git (?:status|commit|push|pull|clone|checkout|add|diff|merge|init|log|fetch|rebase)"
     r"|npm (?:install|start|run|test)|pip (?:install|uninstall)|docker (?:run|build|pull))\b",
     re.IGNORECASE,
 )
 COMMAND_MARKER = re.compile(r"\bCMD[0-9]+\b", re.IGNORECASE)
+TERM_MARKER = re.compile(r"\b(CMD[0-9]+)\b(?:['’](y?[ıiuüae]|n?[ıiuü]n|[dt][ae]n?|l[ae]r)\b)?", re.I)
+
+
+def inflect_term(term, suffix):
+    """Adapt common case suffixes attached to a placeholder for a Turkish common noun."""
+    vowels = re.findall("[aeıioöuü]", term)
+    if not vowels or not re.fullmatch("[a-zçğıöşü ]+", term):
+        return term + "'" + suffix
+    last = vowels[-1]
+    high = dict(zip("aeıioöuü", "ıiıiuüuü"))[last]
+    low = "a" if last in "aıou" else "e"
+    if suffix.startswith("l"):
+        return term + "l" + low + "r"
+    if suffix[0] in "dt":
+        return term + ("t" if term[-1] in "fstkçşhp" else "d") + low + suffix[2:]
+    genitive = suffix.endswith("n")
+    join = ("n" if genitive else "y") if term[-1] in "aeıioöuü" else ""
+    if term.endswith("k") and len(re.findall("[aeıioöuü]", term.split()[-1])) > 1 and term[-2] in "aeıioöuü":
+        term = term[:-1] + "ğ"
+    return term + join + (low if suffix[-1] in "ae" else high) + ("n" if genitive else "")
+
+
+def parse_terms(value):
+    hints, glossary = [], {}
+    for item in value.split(","):
+        source, _, target = item.partition("=")
+        source, target = source.strip(), target.strip()
+        if source:
+            hints.append(source)
+            if target:
+                glossary[source.casefold()] = target
+    return ", ".join(hints), glossary
 
 
 def configure_cuda():
@@ -136,7 +172,7 @@ class Models:
         torch.set_num_threads(self.threads)
         self.torch = torch
         self.technical = technical
-        self.hotwords = hotwords
+        self.hotwords, self.glossary = parse_terms(hotwords)
         self.translation = "OPUS"
         self.gpu_reason = "CPU seçildi"
         if size is not None:
@@ -251,23 +287,52 @@ class Models:
             return run()
 
     def translate(self, text):
-        if not self.technical or not COMMAND.search(text) or COMMAND_MARKER.search(text):
+        glossary = self.glossary
+        if not (self.technical or glossary) or COMMAND_MARKER.search(text):
             return self._translate(text)
 
         # OPUS bazen "git status" gibi komutları da Türkçeye çeviriyor.
         commands = {}
+        terms = set()
 
         def protect(match):
             marker = f"CMD{len(commands)}"
-            commands[marker] = match.group().lower()
+            value = match.group()
+            if value.casefold() in glossary:
+                commands[marker] = glossary[value.casefold()]
+                terms.add(marker)
+            elif re.match(r"^(?:git|npm|pip|docker) \w+$", value, re.I):
+                commands[marker] = value.lower()
+            else:
+                commands[marker] = value
             return marker
 
-        masked = COMMAND.sub(protect, text)
+        patterns = []
+        if glossary:
+            alternatives = "|".join(re.escape(k) for k in sorted(glossary, key=len, reverse=True))
+            patterns.append(rf"(?<!\w)(?:{alternatives})(?!\w)")
+        if self.technical:
+            patterns.append(COMMAND.pattern)
+        masked = re.sub("|".join(patterns), protect, text, flags=re.I)
+        if not commands:
+            return self._translate(text)
         translated = self._translate(masked)
+        translated = re.sub(r"\bCMD +(?=\d+\b)", "CMD", translated, flags=re.I)
         markers = [m.upper() for m in COMMAND_MARKER.findall(translated)]
         if sorted(markers) != sorted(commands):
             return self._translate(text)
-        return COMMAND_MARKER.sub(lambda m: commands[m.group().upper()], translated)
+        def restore(match):
+            key = match[1].upper()
+            value = commands[key]
+            if key not in terms:
+                return value + match[0][len(key):]
+            if match[2]:
+                value = inflect_term(value, match[2].lower())
+            if match.start() == 0 and value.islower():
+                value = ("İ" if value[0] == "i" else value[0].upper()) + value[1:]
+            return value
+
+        return TERM_MARKER.sub(restore, translated)
 
     def _translate(self, text):
         if self.translation in ("OPUS INT8", "NLLB"):

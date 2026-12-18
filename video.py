@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from context import unfinished, stitch
 from models import Models
 
 
@@ -79,11 +80,17 @@ def parse_track(data, ext):
                 yield Cue(parse_time(match[1]), parse_time(match[2]), block[match.end():])
 
 
+CAPTION_TAG = re.compile(
+    r"</?(?:b|i|u|ruby|rt|font|v|lang|c)(?:\.[\w.-]+)?(?:\s+[^>]*)?>"
+    r"|<(?:\d+:)?\d{2}:\d{2}\.\d{3}>", re.I
+)
+
+
 def sentences(cues):
     """Kısa satırları cümle bitene kadar birleştir, uzun durakları koru."""
     result = []
     for cue in cues:
-        text = " ".join(html.unescape(re.sub(r"<[^>]+>", "", cue.source)).split())
+        text = " ".join(html.unescape(CAPTION_TAG.sub("", cue.source)).split())
         if not text or cue.end <= cue.start or cue.start < 0:
             continue
         start = cue.start
@@ -93,13 +100,21 @@ def sentences(cues):
                 continue
             if start < prev.end:
                 # Bazı altyazı parçaları önceki satırı da tekrar içerir.
-                if text == prev.source:
-                    result[-1] = Cue(prev.start, max(prev.end, cue.end), text)
-                    continue
                 if text.startswith(prev.source + " "):
                     text = text[len(prev.source):].strip()
-            if (start - prev.end <= 650 and cue.end - prev.start <= 7500
-                    and len(prev.source) + len(text) <= 115
+                elif text == prev.source:
+                    text = ""
+                else:
+                    text = stitch(prev.source, text, max_overlap=20)
+                if not text:
+                    result[-1] = Cue(prev.start, max(prev.end, cue.end), prev.source)
+                    continue
+            # Cümleyi tek bir edat veya olumsuzluk sözcüğünde bölme.
+            continuing = unfinished(prev.source) or prev.source.endswith((",", ":")) or (
+                text[0].islower() and text.endswith((".", "?", "!")))
+            max_time, max_chars = (14000, 210) if continuing else (7500, 115)
+            if (start - prev.end <= 650 and cue.end - prev.start <= max_time
+                    and len(prev.source) + len(text) <= max_chars
                     and not re.search(r'[.!?]["”\x27]?$', prev.source)):
                 result[-1] = Cue(prev.start, max(prev.end, cue.end), prev.source + " " + text)
                 continue
@@ -115,7 +130,7 @@ def sentences(cues):
 def english_track(client, info, check):
     for kind in ("subtitles", "automatic_captions"):
         tracks = info.get(kind) or {}
-        for lang in sorted(tracks, key=lambda key: key not in ("en", "en-orig")):
+        for lang in sorted(tracks, key=lambda key: (key != "en-orig", key != "en")):
             if lang != "en" and not lang.startswith("en-"):
                 continue
             for ext in ("json3", "vtt", "srt"):

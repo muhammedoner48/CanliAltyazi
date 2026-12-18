@@ -6,6 +6,7 @@ Konuşma tanıma ve çeviri bilgisayarında çalışır. İlk kurulum, model ind
 
 ## Son güncellemeler
 
+- **Çeviri kontrolü** — Video altyazılarını İngilizce kaynakla karşılaştırıp düzeltebilirsin. Terim sözlüğü hem canlı çeviride hem video bağlantılarında kullanılabilir.
 - **Türkçe dublaj** — Video bağlantısından hazırlanan çeviriyi Piper veya Windows sesiyle dinleyebilirsin. Canlı çeviri yalnızca altyazı gösterir.
 - **Video bağlantısından çeviri** — Yayıncının İngilizce altyazısına öncelik verilir. Hazır bir metin bulunduğunda konuşma tanıma adımı atlanır.
 - **Zaman çubuğu ve önizleme** — Hazırlanan altyazı sayısını ve toplam süreyi görebilirsin. Duraklatıp kaydırıcıyı sürükleyerek Türkçe çeviriyi İngilizce kaynakla karşılaştırabilirsin.
@@ -64,6 +65,8 @@ Ardından `BASLAT.bat` ile uygulamayı yeniden aç.
 
 **SRT kaydet** ile oynatmaya başlamadan da dosyayı alabilirsin. Altyazılar bellekte tutulur. Bağlantıyı değiştirmeden veya uygulamayı kapatmadan önce saklamak istediğin çeviriyi kaydet.
 
+**Çeviriyi düzelt** ile seçili konumdaki İngilizce cümleyi ve Türkçesini aç. **Önceki** ve **Sonraki** ile satırlar arasında geçiş yap. **Uygula** tüm düzenlemeleri oynatmaya, dublaja ve SRT çıktısına aktarır. **Vazgeç** açık pencerede yaptığın değişiklikleri iptal eder. Yeniden **Hazırla** işlemi düzenlemeleri değiştirebilir. Kalıcı bir kopya için **SRT kaydet**’i kullan.
+
 Uygulama önce yayıncının, ardından varsa otomatik oluşturulmuş İngilizce altyazıyı dener. Okunabilir metin bulamazsa sesi veya ses içeren videoyu geçici bir klasöre indirip Whisper ile işler. Bu modda altyazılar videonun zaman kodlarını izler.
 
 ### Türkçe dublajı deneme
@@ -94,12 +97,12 @@ Görünümü önceden kontrol etmek için dinlemeye başlamadan **Ekranda dene**
 | --- | --- | --- |
 | Konuşma modeli | `base.en` | İngilizce metinde sık hata varsa özellikle GPU ile `small.en` dene. |
 | İşlem aygıtı | Otomatik | GPU ile sorun yaşarsan CPU’yu seç. |
-| Ses bloğu | 2,5 sn | Daha düşük gecikme için 2 sn, sık bölünen cümleler için 3–4 sn dene. |
+| Ses bloğu | 4 sn | Canlı çeviride daha düşük gecikme için 2,5 sn, sık bölünen cümleler için 5 sn dene. |
 | Ses hassasiyeti | Normal | Kısık konuşmalar kaçıyorsa Yüksek’i dene. |
 | Çeviri modeli | OPUS | İngilizce doğru ama çeviri zayıfsa NLLB ile karşılaştır. |
 | Konuşma konusu | Genel | Yazılım eğitimlerinde Yazılım’ı seç. |
 
-**Terim ipuçları** alanına `GitHub, Docker, PostgreSQL` gibi isimleri virgülle ayırarak yaz. Bu ipuçları Whisper’a yardımcı olur. Yazılım modunda uygulama `git status` ve `npm install` gibi komutları çeviride korumaya çalışır.
+**Terim ipuçları ve çeviri sözlüğü** alanına `GitHub, cache=önbellek, pull request=birleştirme isteği` gibi ifadeleri virgülle ayırarak yaz. İngilizce taraf Whisper’a ipucu verir. Eşittir işaretinden sonra yazdığın Türkçe karşılıklar çeviriye uygulanır. Model işaretleri kaybederse uygulama özgün metni tekrar çevirir. Türkçe ekleri ve bağlama göre değişen terimleri kontrol et. Yazılım modunda uygulama `git status` ve `pip install requests` gibi komutları korumaya çalışır.
 
 Canlı çeviride kısa duraklar ve önceki sözcükler cümle sınırlarını bulmaya yardımcı olur. Kesintisiz konuşmada ses blokları 0,4 saniye örtüşür. Uygulama, yarım kalan bazı cümleleri devamı geldiğinde birleştirip yeniden çevirir.
 

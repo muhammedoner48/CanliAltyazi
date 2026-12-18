@@ -7,6 +7,8 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
+from bisect import bisect_right
+from dataclasses import replace
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
@@ -183,7 +185,11 @@ class VideoPanel:
         self.dub = None
         body = tk.Frame(parent, bg=BG)
         body.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(12, 0))
-        label(body, "YouTube veya video bağlantısı", 13, MUTED).pack(anchor="w")
+        heading = tk.Frame(body, bg=BG)
+        heading.pack(fill="x")
+        label(heading, "YouTube veya video bağlantısı", 13, MUTED).pack(side="left")
+        self.edit = button(heading, "Çeviriyi düzelt", self.review, BG, MINT)
+        self.edit.pack(side="right")
         box = tk.Frame(body, bg=FIELD, highlightthickness=1, highlightbackground=BORDER)
         box.pack(fill="x", pady=(5, 10))
         self.link = tk.Entry(box, textvariable=self.url, bg=FIELD, fg=TEXT, insertbackground=MINT, bd=0,
@@ -239,7 +245,7 @@ class VideoPanel:
         self.dub_button.config(state="disabled" if busy else "normal")
         self.link.config(state="disabled" if busy else "normal")
         state = "disabled" if busy or not self.result else "normal"
-        for widget in (self.open, self.sync, self.play, self.save, self.slider):
+        for widget in (self.open, self.sync, self.play, self.save, self.slider, self.edit):
             widget.config(state=state)
         if not busy:
             self.title.set(self.result.title if self.result else "İngilizce altyazı varsa doğrudan çevrilir. Yoksa ses işlenir.")
@@ -250,6 +256,71 @@ class VideoPanel:
         self.total.set(timestamp(result.duration)[:8] if result else "--:--:--")
         self.position.set(0)
         self.elapsed.set("00:00:00")
+
+    def review(self):
+        self.pause()
+        self.app.testing = False
+        self.app.test_button.config(text="Ekranda dene")
+        self.app.render()
+        cues = self.result.cues
+        index = max(0, bisect_right(cues, self.position.get(), key=lambda c: c.start) - 1)
+        drafts = {}
+        window = tk.Toplevel(self.app.root, bg=BG, padx=20, pady=18)
+        window.title("Çeviriyi düzelt")
+        window.transient(self.app.root)
+        heading = label(window, "", 14, MINT, True)
+        heading.pack(anchor="w")
+        english = tk.Text(window, width=62, height=4, bg=BG, fg=MUTED, bd=0,
+                          wrap="word", font=("Segoe UI", -15))
+        english.pack(fill="x", pady=10)
+        label(window, "Türkçe", 14, MINT, True).pack(anchor="w")
+        editor = tk.Text(window, width=62, height=4, bg=FIELD, fg=TEXT, insertbackground=MINT,
+                         wrap="word", font=("Segoe UI", -16), undo=True, padx=8, pady=6)
+        editor.pack(fill="both", expand=True, pady=10)
+        label(window, "Değişiklikleri saklamak için uyguladıktan sonra SRT kaydet.", 13, MUTED).pack(anchor="w")
+        row = tk.Frame(window, bg=BG)
+        row.pack(fill="x", pady=(14, 0))
+
+        def show():
+            cue = cues[index]
+            heading.config(text=f"İngilizce   ·   {index+1} / {len(cues)}   ·   {timestamp(cue.start)[:8]}")
+            english.config(state="normal")
+            english.delete("1.0", "end")
+            english.insert("1.0", cue.source)
+            english.config(state="disabled")
+            editor.delete("1.0", "end")
+            editor.insert("1.0", drafts.get(index, cue.text))
+            editor.edit_reset()
+            editor.focus_set()
+            previous.config(state="normal" if index else "disabled")
+            following.config(state="normal" if index+1 < len(cues) else "disabled")
+
+        def move(step):
+            nonlocal index
+            text = " ".join(editor.get("1.0", "end").split())
+            if not text:
+                messagebox.showwarning("Boş altyazı", "Türkçe metin boş kalamaz.", parent=window)
+                return
+            drafts[index] = text
+            if step:
+                index += step
+                show()
+                return
+            for i, draft in drafts.items():
+                cues[i] = replace(cues[i], text=draft)
+            window.destroy()
+            self.slider.set(cues[index].start)
+            self.app.status.set("Düzeltmeler uygulandı. Dosyaya yazmak için SRT kaydet’e bas.")
+
+        previous = button(row, "Önceki", lambda: move(-1))
+        previous.pack(side="left")
+        following = button(row, "Sonraki", lambda: move(1))
+        following.pack(side="left", padx=8)
+        button(row, "Uygula", lambda: move(0), MINT, BG).pack(side="right")
+        button(row, "Vazgeç", window.destroy).pack(side="right", padx=8)
+        show()
+        window.grab_set()
+        self.app.status.set("Çeviriyi kontrol etmek için oynatma durduruldu.")
 
     def export(self):
         name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", self.result.title)[:100]
@@ -504,9 +575,9 @@ class App:
     def translation_page(self, parent):
         self.model = tk.StringVar(value="base.en")
         self.mode = tk.StringVar(value="Otomatik")
-        self.duration = tk.StringVar(value="2.5")
+        self.duration = tk.StringVar(value="4")
         self.translation = tk.StringVar(value="OPUS")
-        self.technical = tk.StringVar(value="Yazılım")
+        self.technical = tk.StringVar(value="Genel")
         self.sensitivity = tk.StringVar(value="Normal")
         for index, (title, variable, choices) in enumerate((
             ("Konuşma modeli", self.model, ("tiny.en", "base.en", "small.en")),
@@ -519,7 +590,7 @@ class App:
             self.controls.append(self.combo(parent, index, title, variable, choices))
         terms = tk.Frame(parent, bg=BG)
         terms.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(12, 0))
-        label(terms, "Terim ipuçları (isteğe bağlı)", 13, MUTED).pack(anchor="w", pady=(0, 5))
+        label(terms, "Terim ipuçları ve çeviri sözlüğü", 13, MUTED).pack(anchor="w", pady=(0, 5))
         box = tk.Frame(terms, bg=FIELD, highlightthickness=1, highlightbackground=BORDER)
         box.pack(fill="x")
         self.entry = tk.Entry(box, textvariable=self.hotwords, bg=FIELD, fg=TEXT, bd=0,
@@ -527,7 +598,7 @@ class App:
                               disabledforeground=MUTED, validate="key",
                               validatecommand=(parent.register(lambda s: len(s) <= 120), "%P"))
         self.entry.pack(fill="x", padx=10, pady=7)
-        label(terms, "Sık geçen İngilizce isimleri virgülle ayır. Örneğin GitHub, Docker, PostgreSQL",
+        label(terms, "Virgülle ayır. Örneğin GitHub, pull request=birleştirme isteği, cache=önbellek",
               13, MUTED).pack(anchor="w", pady=(8, 0))
 
     def appearance_page(self, parent):

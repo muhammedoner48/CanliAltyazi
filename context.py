@@ -15,6 +15,18 @@ def stitch(previous, current, max_overlap=5):
 INCOMPLETE_ENDINGS = {"a", "an", "the", "to", "of", "for", "in", "on", "at", "with", "and", "or", "that", "because", "if", "when", "from", "is", "are", "was", "were", "into", "as", "by", "will", "can", "would", "should", "need"}
 
 
+INCOMPLETE_ENDINGS.update({
+    "not", "never", "without", "until", "unless", "while", "before", "after",
+    "already", "dont", "doesnt", "didnt", "cant", "cannot", "wont", "shouldnt",
+    "couldnt", "wouldnt", "must", "mustnt", "could", "but", "your", "our", "my",
+})
+
+
+def unfinished(text):
+    words = text.split()
+    return bool(words) and re.sub(r"[^\w]", "", words[-1]).lower() in INCOMPLETE_ENDINGS
+
+
 class SentenceContext:
     """Kesilen cümleyi sonraki blokta tamamlayıp yeniden çevir."""
     def __init__(self):
@@ -29,8 +41,7 @@ class SentenceContext:
             combined = text
         # Tamamlanan cümleleri sonraki altyazıya tekrar taşıma.
         tail = re.split(r"(?<=[.!?])\s+", combined.strip())[-1]
-        ending = re.sub(r"[^\w]", "", tail.split()[-1]).lower() if tail else ""
-        incomplete = ending in INCOMPLETE_ENDINGS
+        incomplete = unfinished(tail)
         self.pending = ""
         if incomplete and (hard_cut or not tail.endswith((".", "?", "!"))):
             self.pending = tail.rstrip(".!?")

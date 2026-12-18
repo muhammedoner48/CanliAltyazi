@@ -49,7 +49,7 @@ class SpeechChunks:
         self.rate = rate
         self.max_samples = int(rate * max_seconds)
         self.min_samples = int(rate * 0.9)
-        self.pause_samples = int(rate * 0.30)
+        self.pause_samples = int(rate * (0.48 if max_seconds >= 4 else 0.30))
         self.threshold = threshold
         self.before = deque(maxlen=4)  # yaklaşık 200 ms ön ses
         self.active = []

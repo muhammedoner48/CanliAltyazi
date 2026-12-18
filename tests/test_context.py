@@ -7,6 +7,12 @@ from audio import SpeechChunks
 import numpy as np
 
 class ContextTests(unittest.TestCase):
+    def test_negation_survives_an_artificial_stop(self):
+        c = SentenceContext()
+        c.update("You should never.", True, 0, 4)
+        self.assertEqual(c.update("share your password.", False, 3.6, 6),
+                         "You should never share your password.")
+
     def test_only_incomplete_tail_carries_over(self):
         c = SentenceContext()
         c.update("Open the file. We need to.", True, 0, 2)

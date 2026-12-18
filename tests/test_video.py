@@ -13,6 +13,20 @@ from video import Cancelled, Cue, Video, english_track, media_position, parse_tr
 
 
 class VideoTests(unittest.TestCase):
+    def test_join_negation_across_old_time_limit(self):
+        self.assertEqual(sentences([Cue(0, 4200, "You do not"),
+                                    Cue(4200, 8400, "have to pay for this service.")]),
+                         [Cue(0, 8400, "You do not have to pay for this service.")])
+
+    def test_comparison_operators_survive_format_cleanup(self):
+        source = "<i>If x < 3 and y > 5, return false.</i>"
+        self.assertEqual(sentences([Cue(0, 1000, source)])[0].source,
+                         "If x < 3 and y > 5, return false.")
+
+    def test_rolling_captions_do_not_repeat_partial_line(self):
+        cues = [Cue(0, 2000, "You can open the file"), Cue(1800, 3400, "open the file here.")]
+        self.assertEqual(sentences(cues), [Cue(0, 3400, "You can open the file here.")])
+
     def test_manual_english_precedes_automatic(self):
         data = json.dumps({"events": [
             {"tStartMs": 0, "dDurationMs": 1000, "segs": [{"utf8": "We need to"}]},

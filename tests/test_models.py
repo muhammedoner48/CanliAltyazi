@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from models import Models
+from models import Models, parse_terms
 
 
 class TranslationTests(unittest.TestCase):
@@ -16,6 +16,7 @@ class TranslationTests(unittest.TestCase):
         self.engine.notify = Mock()
         self.engine.threads = 4
         self.engine.technical = False
+        self.engine.glossary = {}
 
     def test_software_commands_survive_translation_and_reordering(self):
         self.engine.technical = True
@@ -26,9 +27,28 @@ class TranslationTests(unittest.TestCase):
 
     def test_missing_command_marker_retries_with_original(self):
         self.engine.technical = True
-        self.engine._translate = Mock(side_effect=["CMD 0", "Git durumu"])
+        self.engine._translate = Mock(side_effect=["Komut", "Git durumu"])
         self.assertEqual(self.engine.translate("Git status"), "Git durumu")
         self.engine._translate.assert_called_with("Git status")
+
+    def test_commands_and_arguments_keep_case(self):
+        self.engine.technical = True
+        self.engine._translate = Mock(return_value="CMD 0 ve CMD1")
+        result = self.engine.translate("pip install requests and python Main.py")
+        self.assertEqual(result, "pip install requests ve python Main.py")
+
+    def test_glossary_adapts_common_case_endings(self):
+        _, self.engine.glossary = parse_terms("cache=önbellek, folder=klasör, file=dosya, tool=GitHub")
+        self.engine._translate = Mock(return_value="CMD0'ı temizle, CMD1'da CMD2'ı CMD3'a taşı.")
+        self.assertEqual(self.engine.translate("cache folder file tool"),
+                         "Önbelleği temizle, klasörde dosyayı GitHub'a taşı.")
+
+    def test_glossary_keeps_only_english_hints_and_matches_longest_term(self):
+        hints, self.engine.glossary = parse_terms("GitHub, request=istek, pull request=birleştirme isteği")
+        self.assertEqual(hints, "GitHub, request, pull request")
+        self.engine._translate = Mock(return_value="Yeni CMD0")
+        self.assertEqual(self.engine.translate("New pull request"), "Yeni birleştirme isteği")
+        self.engine._translate.assert_called_once_with("New CMD0")
 
     def test_opus_keeps_first_word(self):
         self.engine.translation = "OPUS INT8"

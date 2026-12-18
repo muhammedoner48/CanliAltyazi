@@ -7,6 +7,30 @@ from video import Cue, Video
 
 
 class VideoPanelTests(unittest.TestCase):
+    def test_review_updates_video_and_export_only_on_apply(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        with patch("main.Overlay"):
+            app = App(root)
+        app.select_tab(2)
+        panel = app.video
+        panel.load(Video("", "Test", 5000, [Cue(0, 5000, "Hi", "Eski")]))
+        app.finish()
+        for action in ("Vazgeç", "Uygula"):
+            panel.edit.invoke()
+            dialog = root.grab_current()
+            editor = next(w for w in dialog.winfo_children()
+                          if isinstance(w, tk.Text) and w.cget("state") == "normal")
+            editor.delete("1.0", "end")
+            editor.insert("1.0", "Merhaba")
+            self.assertIn("Eski", panel.result.srt())
+            next(b for row in dialog.winfo_children() for b in row.winfo_children()
+                 if isinstance(b, tk.Button) and b.cget("text") == action).invoke()
+        self.assertEqual(panel.result.at(100).text, "Merhaba")
+        self.assertIn("Merhaba", panel.result.srt())
+        self.assertEqual(app.preview.content[0], "Merhaba")
+
     def test_seek_pause_and_change_link(self):
         try:
             root = tk.Tk()
