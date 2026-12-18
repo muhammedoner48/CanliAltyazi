@@ -213,8 +213,12 @@ class VideoPanel:
                                         bg=BG, fg=MINT, selectcolor=FIELD, activebackground=BG,
                                         activeforeground=MINT, cursor="hand2", bd=0)
         self.dub_button.pack(side="left", padx=(0, 12))
+        self.voice = ttk.Combobox(row, values=("Piper AI", "Windows"), width=11, state="readonly")
+        self.voice.current(0)
+        self.voice.pack(side="left", padx=(0, 12))
+        self.voice.bind("<<ComboboxSelected>>", lambda event: self.stop_dub())
         self.dub_hint = tk.StringVar(value="Dublaj için tarayıcıdaki video sesini kıs.")
-        label(row, textvariable=self.dub_hint, size=13, color=MUTED, wraplength=425,
+        label(row, textvariable=self.dub_hint, size=13, color=MUTED, wraplength=310,
               justify="left").pack(side="left")
         self.set_busy(False)
         self.url.trace_add("write", self.link_changed)
@@ -264,8 +268,11 @@ class VideoPanel:
             self.dub = None
         self.dub_hint.set("Dublaj için tarayıcıdaki video sesini kıs.")
 
-    def pause(self):
-        self.stop_dub()
+    def pause(self, preserve_voice=False):
+        if preserve_voice and self.dub:
+            self.dub.player.busy(True)
+        else:
+            self.stop_dub()
         if self.clock:
             self.clock.stop_event.set()
             self.clock = None
@@ -291,7 +298,7 @@ class VideoPanel:
 
     def toggle(self):
         active = self.started is not None
-        self.pause()
+        self.pause(preserve_voice=self.clock is None)
         self.app.testing = False
         self.app.test_button.config(text="Ekranda dene")
         if active:
@@ -327,28 +334,30 @@ class VideoPanel:
             if self.app.status.get() != status:
                 self.app.status.set(status)
         else:
-            pos = round((time.monotonic() - self.started) * 1000)
-            if pos >= self.result.duration:
-                self.position.set(self.result.duration)
-                self.elapsed.set(timestamp(self.result.duration)[:8])
-                self.pause()
-                self.app.status.set("Altyazı tamamlandı.")
-                self.app.render()
-                return
+            pos = min(self.result.duration, round((time.monotonic() - self.started) * 1000))
         if pos is not None:
             self.position.set(pos)
             self.elapsed.set(timestamp(pos)[:8])
+        speaking = False
         if self.dub_enabled.get():
             try:
                 if self.dub is None:
-                    self.dub = Dubbing()
-                self.dub.update(self.result, pos, playing, rate)
+                    self.dub = Dubbing(neural=self.voice.current() == 0)
+                speaking = self.dub.update(self.result, pos, playing, rate)
+                self.dub_hint.set(self.dub.label)
             except Exception as exc:
                 logging.exception("Türkçe dublaj başlatılamadı")
                 self.dub_enabled.set(False)
                 self.stop_dub()
                 self.dub_hint.set(str(exc) if isinstance(exc, ValueError) else
-                                  "Dublaj açılamadı. Türkçe Windows sesini ve ses çıkışını kontrol et.")
+                                  "Dublaj açılamadı. Ses çıkışını ve hata.log dosyasını kontrol et.")
+        if self.started is not None and pos >= self.result.duration:
+            if not speaking:
+                self.pause()
+                self.app.status.set("Oynatma tamamlandı.")
+                self.app.render()
+                return
+            self.app.status.set("Dublaj tamamlanıyor…")
         cue = self.result.at(pos) if pos is not None else None
         if cue != self.cue:
             self.cue = cue

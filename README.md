@@ -6,7 +6,7 @@ Konuşma tanıma ve çeviri bilgisayarında çalışır. İlk kurulum, model ind
 
 ## Son güncellemeler
 
-- **Türkçe dublaj** — Video bağlantısından hazırlanan çeviriyi Windows’un yerel Türkçe sesiyle dinleyebilirsin. Canlı çeviri yalnızca altyazı gösterir.
+- **Türkçe dublaj** — Video bağlantısından hazırlanan çeviriyi Piper veya Windows sesiyle dinleyebilirsin. Canlı çeviri yalnızca altyazı gösterir.
 - **Video bağlantısından çeviri** — Yayıncının İngilizce altyazısına öncelik verilir. Hazır bir metin bulunduğunda konuşma tanıma adımı atlanır.
 - **Zaman çubuğu ve önizleme** — Hazırlanan altyazı sayısını ve toplam süreyi görebilirsin. Duraklatıp kaydırıcıyı sürükleyerek Türkçe çeviriyi İngilizce kaynakla karşılaştırabilirsin.
 - **Uzun cümleler için okuma süresi** — Canlı çeviride yeni cümleler sıraya girer. Okuma hızını değiştirebilir veya **Canlıya dön** ile en son cümleye geçebilirsin.
@@ -68,11 +68,13 @@ Uygulama önce yayıncının, ardından varsa otomatik oluşturulmuş İngilizce
 
 ### Türkçe dublajı deneme
 
-1. **Video linki** sekmesinde **Türkçe dublaj** kutusunu işaretle. Bu ayar başlangıçta kapalıdır.
+1. **Video linki** sekmesinde **Türkçe dublaj** kutusunu işaretle ve **Piper AI** seçeneğini kullan. Dublaj başlangıçta kapalıdır.
 2. Bağlantıyı yapıştırıp **Hazırla**’ya bas. Çeviri hazır olduğunda yalnızca dublajı dinlemek için **Elle başlat**’ı kullanabilirsin.
 3. Görüntüyle birlikte dinlemek için **Videoyu aç**’a bas. Tarayıcıdaki oynatıcının sesini kıs ve **Eşleştir**’i seç. Dublajın da duyulması için Windows’un genel sesini açık bırak.
 
-Windows’ta yüklü bir Türkçe konuşma sesi gerekir. Uygulama metni yerel olarak seslendirir. Tarayıcı oynatma durumunu paylaşıyorsa dublaj duraklatmayı, ileri sarmayı ve hız değişikliklerini takip eder. Uzun cümleler için seslendirme hızlanır. Çok kısa aralıklarda sonraki cümle başladığında önceki ses kesilebilir.
+[Piper](https://github.com/OHF-Voice/piper1-gpl) ilk kullanımda yaklaşık 63 MB’lık [Türkçe DFKI modelini](https://huggingface.co/rhasspy/piper-voices/tree/main/tr/tr_TR/dfki/medium) indirir. Seslendirme bilgisayarında yapılır. Piper açılamazsa uygulama Windows’ta yüklü Türkçe sese geçmeyi dener. İstersen listeden **Windows** seçerek bu sesi doğrudan kullanabilirsin.
+
+Yeni altyazı geldiğinde dublaj çalan cümlenin bitmesini bekler. Yoğun konuşmalarda ses görüntünün gerisinde kalabilir. İleri veya geri sardığında bekleyen cümleler temizlenir. Tarayıcıyla eşleştirme için oynatıcının konum ve duraklatma bilgilerini Windows ile paylaşması gerekir.
 
 Dublaj oynatma sırasında duyulur. Orijinal videonun ses kanalı değişmez. **SRT kaydet** yalnızca zaman kodlu metni kaydeder.
 
