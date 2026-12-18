@@ -14,9 +14,11 @@ Konuşma tanıma ve çeviri bilgisayarında çalışır. İlk kurulum, model ind
 
 ## EXE ile tek tıkla açma
 
-Hazır Windows paketinde **`CanliAltyazi.exe`** dosyasını çift tıkla. Python ve gerekli kütüphaneler yanındaki **`_runtime`** klasöründe bulunur. Paketi taşırken ikisini birlikte taşı. Masaüstüne yalnızca EXE’nin kısayolunu oluşturabilirsin.
+**`CanliAltyazi.exe`** dosyasını çift tıkla. Başka bir klasöre veya Windows bilgisayarına taşımak için bu dosya yeterli. Python ve kütüphaneler EXE’nin içinde sıkıştırılmış olarak gelir.
 
-Model dosyaları ilk kullanımda indirilir. Aynı Windows hesabında daha önce indirdiğin modeller tekrar kullanılır. Hata günlüğü paket içindeki `_runtime\hata.log` dosyasına yazılır.
+İlk açılışta uygulama, çalışma dosyalarını `%LOCALAPPDATA%\CanliAltyazi\runtime` altında bu derlemeye özgü bir klasöre çıkarır. Sonraki açılışlarda aynı klasörü kullanır. Hata günlüğü bu klasördeki `hata.log` dosyasına yazılır. Uygulama kapalıyken eski derlemelerin klasörlerini silebilirsin.
+
+Model dosyaları ayrıca indirilir. Aynı Windows hesabında daha önce indirdiğin modeller tekrar kullanılır. NVIDIA hızlandırması için uyumlu bir ekran kartı ve sürücü gerekir.
 
 ### Kaynak koddan EXE oluşturma
 
@@ -26,7 +28,7 @@ GitHub’daki kaynak kodu indirdiysen aşağıdaki kurulumu tamamla. GPU desteğ
 .\.venv\Scripts\python.exe build_exe.py
 ```
 
-İlk derleme `dist\CanliAltyazi\CanliAltyazi.exe` oluşturur. Sonraki derlemeler yeni, numaralı klasörlere yazılır. Kaynak kod değiştiğinde EXE paketini yeniden oluştur.
+Derleme `dist\CanliAltyazi.exe` oluşturur. Kaynak kod değiştiğinde uygulamayı kapatıp yeniden derle. Yeni EXE aynı konumdaki önceki derlemenin yerini alır.
 
 ## Kurulum
 
