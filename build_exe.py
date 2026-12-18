@@ -54,10 +54,14 @@ def build():
             add_tree(archive, Path(sys.prefix) / packages, packages)
             archive.writestr(f"python{sys.version_info.major}{sys.version_info.minor}._pth",
                              ".\nLib\nDLLs\nLib/site-packages\n")
-            for name in ("main", "models", "video", "audio", "subtitles", "context"):
+            for name in ("main", "models", "video", "audio", "subtitles", "context", "dubbing"):
                 archive.write(ROOT / f"{name}.py", f"{name}.py")
             print("Runtime bytes:", sum(entry.file_size for entry in archive.infolist()))
-        exe.replace(output)
+        try:
+            exe.replace(output)
+        except PermissionError:
+            output = DIST / f"CanliAltyazi-{os.getpid()}.exe"
+            exe.rename(output)
     print(output, output.stat().st_size)
 
 

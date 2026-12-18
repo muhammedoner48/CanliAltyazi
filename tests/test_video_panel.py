@@ -44,3 +44,24 @@ class VideoPanelTests(unittest.TestCase):
         self.assertEqual(panel.total.get(), "--:--:--")
         self.assertEqual(panel.elapsed.get(), "00:00:00")
         self.assertTrue(panel.slider.instate(["disabled"]))
+
+    def test_video_dubbing_stops_before_live_capture(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        with patch("main.Overlay"), patch("main.Dubbing") as dubbing, patch("main.LiveWorker"):
+            app = App(root)
+            app.select_tab(2)
+            panel = app.video
+            panel.load(Video("", "Test", 5000, [Cue(0, 5000, "Hi", "Merhaba")]))
+            app.finish()
+            panel.toggle()
+            panel.tick()
+            dubbing.assert_not_called()
+            panel.dub_button.invoke()
+            panel.tick()
+            dubbing.return_value.update.assert_called_once()
+            app.select_tab(0)
+            app.start()
+            dubbing.return_value.close.assert_called_once()
+            self.assertIsNone(panel.dub)

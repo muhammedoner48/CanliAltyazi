@@ -12,6 +12,7 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 
 from subtitles import DEFAULTS, OPTIONS, Overlay, ReadingQueue, caption_font, caption_text, load_style, save_style
 from video import MediaClock, VideoWorker, timestamp
+from dubbing import Dubbing
 
 
 class LiveWorker(threading.Thread):
@@ -178,6 +179,8 @@ class VideoPanel:
         self.title = tk.StringVar()
         self.elapsed = tk.StringVar(value="00:00:00")
         self.total = tk.StringVar(value="--:--:--")
+        self.dub_enabled = tk.BooleanVar()
+        self.dub = None
         body = tk.Frame(parent, bg=BG)
         body.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(12, 0))
         label(body, "YouTube veya video bağlantısı", 13, MUTED).pack(anchor="w")
@@ -203,9 +206,16 @@ class VideoPanel:
         for widget in (self.open, self.sync, self.play):
             widget.pack(side="left", padx=(0, 8))
         self.save.pack(side="right")
-        label(body, "Eşleştir, tarayıcının Windows’a bildirdiği video süresini izler. "
-              "Gerekirse altyazıyı elle başlatıp kaydırıcıyla ayarla.",
-              13, MUTED, wraplength=570, justify="left").pack(anchor="w")
+        row = tk.Frame(body, bg=BG)
+        row.pack(fill="x")
+        self.dub_button = tk.Checkbutton(row, text="Türkçe dublaj", variable=self.dub_enabled,
+                                        command=self.stop_dub, font=("Segoe UI", -14, "bold"),
+                                        bg=BG, fg=MINT, selectcolor=FIELD, activebackground=BG,
+                                        activeforeground=MINT, cursor="hand2", bd=0)
+        self.dub_button.pack(side="left", padx=(0, 12))
+        self.dub_hint = tk.StringVar(value="Dublaj için tarayıcıdaki video sesini kıs.")
+        label(row, textvariable=self.dub_hint, size=13, color=MUTED, wraplength=425,
+              justify="left").pack(side="left")
         self.set_busy(False)
         self.url.trace_add("write", self.link_changed)
 
@@ -222,6 +232,7 @@ class VideoPanel:
         return self.started is not None or self.clock is not None
 
     def set_busy(self, busy):
+        self.dub_button.config(state="disabled" if busy else "normal")
         self.link.config(state="disabled" if busy else "normal")
         state = "disabled" if busy or not self.result else "normal"
         for widget in (self.open, self.sync, self.play, self.save, self.slider):
@@ -247,7 +258,14 @@ class VideoPanel:
             except OSError as exc:
                 messagebox.showerror("Altyazı kaydedilemedi", str(exc), parent=self.app.root)
 
+    def stop_dub(self):
+        if self.dub:
+            self.dub.close()
+            self.dub = None
+        self.dub_hint.set("Dublaj için tarayıcıdaki video sesini kıs.")
+
     def pause(self):
+        self.stop_dub()
         if self.clock:
             self.clock.stop_event.set()
             self.clock = None
@@ -288,6 +306,8 @@ class VideoPanel:
         self.app.render()
 
     def seek(self, value):
+        if self.dub:
+            self.dub.silence()
         self.elapsed.set(timestamp(float(value))[:8])
         if self.started is not None:
             self.started = time.monotonic() - float(value) / 1000
@@ -295,13 +315,14 @@ class VideoPanel:
             self.app.render()
 
     def tick(self):
+        playing, rate = True, 1.0
         if self.clock:
             if self.clock.failed:
                 self.pause()
                 self.app.status.set("Windows medya konumu alınamadı. Elle başlatabilirsin.")
                 self.app.render()
                 return
-            pos = self.clock.position
+            pos, playing, rate = self.clock.state
             status = "Video ile eşleşti." if pos is not None else "Video bekleniyor. Gerekirse Elle başlat’ı kullan."
             if self.app.status.get() != status:
                 self.app.status.set(status)
@@ -317,6 +338,17 @@ class VideoPanel:
         if pos is not None:
             self.position.set(pos)
             self.elapsed.set(timestamp(pos)[:8])
+        if self.dub_enabled.get():
+            try:
+                if self.dub is None:
+                    self.dub = Dubbing()
+                self.dub.update(self.result, pos, playing, rate)
+            except Exception as exc:
+                logging.exception("Türkçe dublaj başlatılamadı")
+                self.dub_enabled.set(False)
+                self.stop_dub()
+                self.dub_hint.set(str(exc) if isinstance(exc, ValueError) else
+                                  "Dublaj açılamadı. Türkçe Windows sesini ve ses çıkışını kontrol et.")
         cue = self.result.at(pos) if pos is not None else None
         if cue != self.cue:
             self.cue = cue

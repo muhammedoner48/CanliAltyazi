@@ -8,3 +8,5 @@ PyAudioWPatch>=0.2.12,<0.3; sys_platform == "win32"
 yt-dlp[default]>=2025.10.14
 winrt-Windows.Media.Control>=3; sys_platform == "win32"
 winrt-Windows.Foundation>=3; sys_platform == "win32"
+winrt-Windows.Media.SpeechSynthesis>=3; sys_platform == "win32"
+winrt-Windows.Storage.Streams>=3; sys_platform == "win32"

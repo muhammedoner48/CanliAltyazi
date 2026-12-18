@@ -265,7 +265,7 @@ class MediaClock(threading.Thread):
         super().__init__(daemon=True)
         self.title = title.casefold().strip()
         self.stop_event = threading.Event()
-        self.position = None
+        self.state = (None, False, 1.0)
         self.failed = False
 
     def run(self):
@@ -283,7 +283,7 @@ class MediaClock(threading.Thread):
 
         manager = await Manager.request_async()
         while not self.stop_event.is_set():
-            position = None
+            state = (None, False, 1.0)
             for session in manager.get_sessions():
                 try:
                     meta = await session.try_get_media_properties_async()
@@ -294,11 +294,13 @@ class MediaClock(threading.Thread):
                     if not info or not timeline or timeline.end_time.total_seconds() <= 0:
                         continue
                     playing = info.playback_status == Status.PLAYING
-                    position = media_position(timeline, playing, info.playback_rate or 1, datetime.now(timezone.utc))
+                    rate = info.playback_rate or 1.0
+                    position = media_position(timeline, playing, rate, datetime.now(timezone.utc))
+                    state = (position, playing, rate)
                     if playing:
                         break
                 except OSError:
                     # Tarayıcı sekmesi sorgu sırasında kapatılmış olabilir.
                     continue
-            self.position = position
-            await asyncio.sleep(0.25 if position is not None else 1)
+            self.state = state
+            await asyncio.sleep(0.15 if state[0] is not None else 1)

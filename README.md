@@ -6,6 +6,7 @@ Konuşma tanıma ve çeviri bilgisayarında çalışır. İlk kurulum, model ind
 
 ## Son güncellemeler
 
+- **Türkçe dublaj** — Video bağlantısından hazırlanan çeviriyi Windows’un yerel Türkçe sesiyle dinleyebilirsin. Canlı çeviri yalnızca altyazı gösterir.
 - **Video bağlantısından çeviri** — Yayıncının İngilizce altyazısına öncelik verilir. Hazır bir metin bulunduğunda konuşma tanıma adımı atlanır.
 - **Zaman çubuğu ve önizleme** — Hazırlanan altyazı sayısını ve toplam süreyi görebilirsin. Duraklatıp kaydırıcıyı sürükleyerek Türkçe çeviriyi İngilizce kaynakla karşılaştırabilirsin.
 - **Uzun cümleler için okuma süresi** — Canlı çeviride yeni cümleler sıraya girer. Okuma hızını değiştirebilir veya **Canlıya dön** ile en son cümleye geçebilirsin.
@@ -28,7 +29,7 @@ GitHub’daki kaynak kodu indirdiysen aşağıdaki kurulumu tamamla. GPU desteğ
 .\.venv\Scripts\python.exe build_exe.py
 ```
 
-Derleme `dist\CanliAltyazi.exe` oluşturur. Kaynak kod değiştiğinde uygulamayı kapatıp yeniden derle. Yeni EXE aynı konumdaki önceki derlemenin yerini alır.
+Derleme `dist\CanliAltyazi.exe` oluşturur. Kaynak kod değiştiğinde uygulamayı kapatıp yeniden derle. Windows eski EXE’nin üzerine yazılmasına izin vermezse yeni dosya numaralı bir adla kaydedilir.
 
 ## Kurulum
 
@@ -64,6 +65,16 @@ Ardından `BASLAT.bat` ile uygulamayı yeniden aç.
 **SRT kaydet** ile oynatmaya başlamadan da dosyayı alabilirsin. Altyazılar bellekte tutulur. Bağlantıyı değiştirmeden veya uygulamayı kapatmadan önce saklamak istediğin çeviriyi kaydet.
 
 Uygulama önce yayıncının, ardından varsa otomatik oluşturulmuş İngilizce altyazıyı dener. Okunabilir metin bulamazsa sesi veya ses içeren videoyu geçici bir klasöre indirip Whisper ile işler. Bu modda altyazılar videonun zaman kodlarını izler.
+
+### Türkçe dublajı deneme
+
+1. **Video linki** sekmesinde **Türkçe dublaj** kutusunu işaretle. Bu ayar başlangıçta kapalıdır.
+2. Bağlantıyı yapıştırıp **Hazırla**’ya bas. Çeviri hazır olduğunda yalnızca dublajı dinlemek için **Elle başlat**’ı kullanabilirsin.
+3. Görüntüyle birlikte dinlemek için **Videoyu aç**’a bas. Tarayıcıdaki oynatıcının sesini kıs ve **Eşleştir**’i seç. Dublajın da duyulması için Windows’un genel sesini açık bırak.
+
+Windows’ta yüklü bir Türkçe konuşma sesi gerekir. Uygulama metni yerel olarak seslendirir. Tarayıcı oynatma durumunu paylaşıyorsa dublaj duraklatmayı, ileri sarmayı ve hız değişikliklerini takip eder. Uzun cümleler için seslendirme hızlanır. Çok kısa aralıklarda sonraki cümle başladığında önceki ses kesilebilir.
+
+Dublaj oynatma sırasında duyulur. Orijinal videonun ses kanalı değişmez. **SRT kaydet** yalnızca zaman kodlu metni kaydeder.
 
 ### Canlı çeviri
 
