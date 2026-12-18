@@ -12,6 +12,22 @@ Konuşma tanıma ve çeviri bilgisayarında çalışır. İlk kurulum, model ind
 - **Kişisel görünüm ve teknik terimler** — Altyazının görünümünü kaydedebilir, özel adlar için ipucu verebilir ve yazılım komutlarını çeviride koruyabilirsin.
 - **Daha hızlı işlem** — NVIDIA GPU ile konuşma tanıma ve CPU’da önbelleğe alınan OPUS INT8 çevirisi birlikte çalışır. GTX 1650 testinde kayıt başına ortalama işlem süresi 925 ms’den 299 ms’ye indi.
 
+## EXE ile tek tıkla açma
+
+Hazır Windows paketinde **`CanliAltyazi.exe`** dosyasını çift tıkla. Python ve gerekli kütüphaneler yanındaki **`_runtime`** klasöründe bulunur. Paketi taşırken ikisini birlikte taşı. Masaüstüne yalnızca EXE’nin kısayolunu oluşturabilirsin.
+
+Model dosyaları ilk kullanımda indirilir. Aynı Windows hesabında daha önce indirdiğin modeller tekrar kullanılır. Hata günlüğü paket içindeki `_runtime\hata.log` dosyasına yazılır.
+
+### Kaynak koddan EXE oluşturma
+
+GitHub’daki kaynak kodu indirdiysen aşağıdaki kurulumu tamamla. GPU desteğini pakete eklemek için derlemeden önce `GPU_KUR.bat` çalıştır. Proje için ayrılmış sanal ortamda kurulu paketler EXE ile birlikte kopyalanır.
+
+```powershell
+.\.venv\Scripts\python.exe build_exe.py
+```
+
+İlk derleme `dist\CanliAltyazi\CanliAltyazi.exe` oluşturur. Sonraki derlemeler yeni, numaralı klasörlere yazılır. Kaynak kod değiştiğinde EXE paketini yeniden oluştur.
+
 ## Kurulum
 
 1. Windows’a **64 bit Python 3.11 veya 3.12** kur. Projeyi ZIP olarak indirdiysen klasöre çıkar.
