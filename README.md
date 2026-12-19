@@ -148,6 +148,18 @@ Windows’ta altı sentetik İngilizce kaydı, modeller ısındıktan sonra üç
 | Video açılamıyor | Tek bir kayıtlı video bağlantısı kullan. Canlı yayınlar, oturum gereksinimleri ve site kısıtlamaları erişimi engelleyebilir. YouTube için güncel Node.js veya Deno gerekebilir. |
 | Uygulama hata veriyor | Proje klasöründeki `hata.log` dosyasını kontrol et. |
 
+### Yerel dil modeliyle deneysel ikinci kontrol
+
+`benchmark_llm.py` aynı videonun ilk OPUS çevirisini ve yerel dil modeliyle gözden geçirilmiş sürümünü ayrı SRT dosyalarına kaydeder. Bu deneme masaüstü uygulamasının ayarlarını değiştirmez.
+
+Denemede [Qwen3 1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF) ve [llama.cpp b13468](https://github.com/ggml-org/llama.cpp/releases/tag/b13468) Windows Vulkan paketi kullanıldı. Modeli `dist/llm/Qwen3-1.7B-Q4_K_M.gguf` konumuna, sunucuyu DLL dosyalarıyla birlikte `dist/llm/bin/` klasörüne yerleştir. Başka konumlar için `--model` ve `--server` kullanabilirsin.
+
+```powershell
+.\.venv\Scripts\python.exe benchmark_llm.py "VIDEO_BAGLANTISI"
+```
+
+Betik modeli yalnızca yerel bilgisayarda geçici olarak çalıştırır. Yedişer satırı birlikte değerlendirir. Satır sayısı veya sırası bozulursa grubun ilk çevirisini korur. Sonuç klasöründeki `sureler.json` süreleri saniye olarak verir. Değişen satır sayısı kaliteyi ölçmez. İngilizce kaynak ve iki Türkçe metin birlikte incelenmelidir.
+
 ## Testleri çalıştırma
 
 Kurulumdan sonra proje klasöründe PowerShell ile çalıştırabilirsin.
