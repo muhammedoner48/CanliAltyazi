@@ -27,7 +27,7 @@ def valid_key(key):
     return key.isascii() and key.isprintable() and not any(c.isspace() for c in key) and len(key) >= 16
 
 
-def prompt_key():
+def prompt_key(direct=False):
     import tkinter as tk
     from tkinter import messagebox, simpledialog
     root = tk.Tk()
@@ -37,9 +37,12 @@ def prompt_key():
         while True:
             value = simpledialog.askstring(
                 "Canlı Altyazı • Gemini API",
+                ("Yalnızca Free tier projesinin anahtarını gir.\n"
+                 "İngilizce altyazılar Flash Lite ve Helium'a gönderilecek.\n"
+                 "Anahtar kaydedilmez. Ücretli proje anahtarı kullanma." if direct else
                 "AI Studio’da anahtarın yanındaki kopyalama simgesini kullan.\n"
                 "Tamam ile İngilizce ve Türkçe altyazılar Gemini API’ye gönderilir.\n"
-                "Anahtar kaydedilmez. Ücretli projede kullanım ücrete tabi olabilir.",
+                "Anahtar kaydedilmez. Ücretli projede kullanım ücrete tabi olabilir."),
                 parent=root, show="*")
             if value is None:
                 return ""
@@ -50,15 +53,17 @@ def prompt_key():
         root.destroy()
 
 
-def request_edits(client, rows, model):
+def request_edits(client, rows, model, *, prompt=PROMPT, before_post=None):
     payload = {
-        "systemInstruction": {"parts": [{"text": PROMPT}]},
+        "systemInstruction": {"parts": [{"text": prompt}]},
         "contents": [{"role": "user", "parts": [{"text": json.dumps(rows, ensure_ascii=False)}]}],
         "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA,
                              "maxOutputTokens": 8192},
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     for attempt in range(3):
+        if before_post:
+            before_post()
         response = client.post(url, json=payload, timeout=(15, 150), allow_redirects=False)
         if response.status_code == 200:
             break
