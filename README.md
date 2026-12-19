@@ -160,6 +160,20 @@ Denemede [Qwen3 1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF) ve 
 
 Betik modeli yalnızca yerel bilgisayarda geçici olarak çalıştırır. Yedişer satırı birlikte değerlendirir. Satır sayısı veya sırası bozulursa grubun ilk çevirisini korur. Sonuç klasöründeki `sureler.json` süreleri saniye olarak verir. Değişen satır sayısı kaliteyi ölçmez. İngilizce kaynak ve iki Türkçe metin birlikte incelenmelidir.
 
+### Gemini API ile deneysel ikinci kontrol
+
+`benchmark_gemini.py` daha önce kaydedilmiş İngilizce ve Türkçe altyazıları Google’a gönderir. Video, ses ve zaman kodları bilgisayarında kalır. Bu deneme için [Google AI Studio](https://aistudio.google.com/apikey) anahtarı gerekir. [Kota ve ücretler](https://ai.google.dev/gemini-api/docs/pricing) seçtiğin projeye ve modele bağlıdır.
+
+Girdi dosyası UTF-8 kodlu bir JSON dizisidir. Her satırda `start` ve `end` milisaniye cinsindendir. `source` İngilizce metni, `text` ilk Türkçe çeviriyi içerir.
+
+```powershell
+.\.venv\Scripts\python.exe benchmark_gemini.py dist\ornek\kapali.json
+```
+
+Betik önce `GEMINI_API_KEY`, ardından `GOOGLE_API_KEY` ortam değişkenini kontrol eder. İkisi de boşsa maskeli bir giriş penceresi açar. Anahtarı kaynak koduna veya komut satırına yazma. Anahtarı dosyaya kaydetmez.
+
+Varsayılan model `gemini-3.5-flash-lite` olarak ayarlanmıştır. Farklı bir model için `--model` kullan. Betik girdi klasöründe `gemini.srt`, `gemini.json` ve `gemini-time.json` oluşturur. Aynı klasördeki önceki Gemini sonuçları güncellenir. Ölçüm yalnızca ikinci kontrolü kapsar ve ağ beklemelerini içerir.
+
 ## Testleri çalıştırma
 
 Kurulumdan sonra proje klasöründe PowerShell ile çalıştırabilirsin.
