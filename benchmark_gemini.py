@@ -38,7 +38,7 @@ def prompt_key(direct=False):
             value = simpledialog.askstring(
                 "Canlı Altyazı • Gemini API",
                 ("Yalnızca Free tier projesinin anahtarını gir.\n"
-                 "İngilizce altyazılar Flash Lite ve Helium'a gönderilecek.\n"
+                 "İngilizce altyazılar seçilen Gemini modellerine gönderilecek.\n"
                  "Anahtar kaydedilmez. Ücretli proje anahtarı kullanma." if direct else
                 "AI Studio’da anahtarın yanındaki kopyalama simgesini kullan.\n"
                 "Tamam ile İngilizce ve Türkçe altyazılar Gemini API’ye gönderilir.\n"
@@ -60,11 +60,14 @@ def request_edits(client, rows, model, *, prompt=PROMPT, before_post=None):
         "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA,
                              "maxOutputTokens": 8192},
     }
+    if model == "gemini-helium":
+        payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel": "MINIMAL"}
+        payload["generationConfig"]["maxOutputTokens"] = 16384
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     for attempt in range(3):
         if before_post:
             before_post()
-        response = client.post(url, json=payload, timeout=(15, 150), allow_redirects=False)
+        response = client.post(url, json=payload, timeout=(15, 360), allow_redirects=False)
         if response.status_code == 200:
             break
         if response.status_code not in (429, 500, 503) or attempt == 2:

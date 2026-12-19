@@ -1,11 +1,28 @@
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from benchmark_direct import Quota, translate
+from benchmark_direct import Quota, run, translate
 from video import Cue
 
 
 class DirectTests(unittest.TestCase):
+    @patch("benchmark_direct.translate")
+    def test_resume_skips_saved_batches(self, translate_batch):
+        cues = [Cue(i*1000, i*1000+900, "Hi", "Merhaba") for i in range(99)]
+        translate_batch.side_effect = [cues[:98], TimeoutError(), cues[98:]]
+        with TemporaryDirectory() as tmp:
+            args = (None, cues, Path(tmp), "test", "gemini-helium", 5)
+            with self.assertRaises(TimeoutError):
+                run(*args)
+            run(*args)
+            self.assertEqual([call.args[2] for call in translate_batch.call_args_list], [1, 99, 99])
+            saved = json.loads((Path(tmp) / "test.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(saved), 99)
+            self.assertFalse((Path(tmp) / "test.partial.json").exists())
+
     @patch("benchmark_direct.request_edits")
     def test_only_english_sent_and_timing_preserved(self, request):
         cues = [Cue(0, 900, "Hello", "Taslak"), Cue(900, 1500, "Bye", "Taslak")]

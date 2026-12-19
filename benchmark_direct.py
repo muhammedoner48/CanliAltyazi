@@ -1,5 +1,6 @@
 """Compare two direct translations of a saved English subtitle track."""
 import argparse
+import hashlib
 import json
 import time
 from dataclasses import asdict, replace
@@ -52,31 +53,51 @@ def translate(client, batch, start, model, quota):
 
 
 def run(client, cues, folder, name, model, rpm):
-    quota = Quota(rpm, 12)
+    size = 98 if model == "gemini-helium" else 49
+    quota = Quota(rpm, 7 if model == "gemini-helium" else 12)
     output, times = [], []
+    identity = json.dumps([model, size, PROMPT, [(c.start, c.end, c.source) for c in cues]])
+    signature = hashlib.sha256(identity.encode()).hexdigest()
+    checkpoint = folder / (name + ".partial.json")
+    if checkpoint.exists():
+        state = json.loads(checkpoint.read_text(encoding="utf-8"))
+        if state["signature"] == signature:
+            output = [Cue(**row) for row in state["output"]]
+            times = state["times"]
+            quota.wait = state["wait"]
+            quota.starts = [time.monotonic()] * state["requests"]
+    previous = sum(times)
     begin = time.monotonic()
-    for offset in range(0, len(cues), 49):
+    for offset in range(len(output), len(cues), size):
         before = time.monotonic()
         for attempt in range(2):
             try:
-                output.extend(translate(client, cues[offset:offset+49], offset+1, model, quota))
+                output.extend(translate(client, cues[offset:offset+size], offset+1, model, quota))
                 break
             except ValueError:
                 if attempt:
                     raise
         times.append(time.monotonic() - before)
+        temp = checkpoint.with_suffix(".tmp")
+        temp.write_text(json.dumps(dict(signature=signature, output=[asdict(c) for c in output],
+                                        times=times, wait=quota.wait, requests=len(quota.starts))),
+                        encoding="utf-8")
+        temp.replace(checkpoint)
         print(model, len(output), "/", len(cues), round(times[-1], 2), flush=True)
-    metrics = dict(model=model, elapsed=time.monotonic()-begin, batch_times=times,
+    metrics = dict(model=model, elapsed=previous+time.monotonic()-begin, batch_times=times,
+                   batch_size=size,
                    quota_wait=quota.wait, requests=len(quota.starts), count=len(output))
     Video("", "", output[-1].end, output).save(folder / (name + ".srt"))
     for suffix, data in [(".json", [asdict(c) for c in output]), ("-time.json", metrics)]:
         (folder / (name + suffix)).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    checkpoint.unlink(missing_ok=True)
     print(metrics)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
+    parser.add_argument("--helium-only", action="store_true")
     args = parser.parse_args()
     cues = [Cue(**row) for row in json.loads(args.input.read_text(encoding="utf-8"))]
     if not cues or len(cues) > 49 * 12 or any(not c.source.strip() for c in cues):
@@ -88,6 +109,8 @@ if __name__ == "__main__":
     with requests.Session() as client:
         client.headers["x-goog-api-key"] = key
         for config in [("flash-direct", MODEL, 15), ("helium-direct", "gemini-helium", 5)]:
+            if args.helium_only and config[1] == MODEL:
+                continue
             try:
                 run(client, cues, args.input.parent, *config)
             except (RuntimeError, ValueError, requests.RequestException) as exc:
