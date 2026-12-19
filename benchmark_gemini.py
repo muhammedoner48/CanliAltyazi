@@ -23,19 +23,29 @@ SCHEMA = {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["id", "text"
           "properties": {"id": {"type": "INTEGER"}, "text": {"type": "STRING"}}}}
 
 
+def valid_key(key):
+    return key.isascii() and key.isprintable() and not any(c.isspace() for c in key) and len(key) >= 16
+
+
 def prompt_key():
     import tkinter as tk
-    from tkinter import simpledialog
+    from tkinter import messagebox, simpledialog
     root = tk.Tk()
     root.withdraw()
     root.attributes("-topmost", True)
     try:
-        return (simpledialog.askstring(
-            "Canlı Altyazı • Gemini API",
-            "Google AI Studio anahtarını gir. Anahtar dosyaya kaydedilmez.\n"
-            "Tamam ile İngilizce ve Türkçe altyazılar Gemini API’ye gönderilir.\n"
-            "Ücretli projede kullanım ücrete tabi olabilir.",
-            parent=root, show="*") or "").strip()
+        while True:
+            value = simpledialog.askstring(
+                "Canlı Altyazı • Gemini API",
+                "AI Studio’da anahtarın yanındaki kopyalama simgesini kullan.\n"
+                "Tamam ile İngilizce ve Türkçe altyazılar Gemini API’ye gönderilir.\n"
+                "Anahtar kaydedilmez. Ücretli projede kullanım ücrete tabi olabilir.",
+                parent=root, show="*")
+            if value is None:
+                return ""
+            if valid_key(value.strip()):
+                return value.strip()
+            messagebox.showwarning("Gemini API", "Tam anahtarı boşluk olmadan yapıştır.", parent=root)
     finally:
         root.destroy()
 
@@ -90,7 +100,7 @@ def main():
     key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or prompt_key()
     if not key:
         raise SystemExit("İşlem iptal edildi.")
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", key):
+    if not valid_key(key):
         raise SystemExit("Anahtar biçimini kontrol et.")
     reviewed = []
     times = []

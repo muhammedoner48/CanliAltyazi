@@ -1,11 +1,16 @@
 import unittest
 from unittest.mock import Mock
 
-from benchmark_gemini import MODEL, apply_edits, request_edits
+from benchmark_gemini import MODEL, apply_edits, request_edits, valid_key
 from video import Cue
 
 
 class GeminiTests(unittest.TestCase):
+    def test_key_format_allows_punctuation_but_not_spaces_or_line_breaks(self):
+        self.assertTrue(valid_key("example.test-key_1234"))
+        self.assertFalse(valid_key("example test-key_1234"))
+        self.assertFalse(valid_key("example\ntest-key_1234"))
+
     def setUp(self):
         self.cues = [Cue(0, 900, "Hello", "Selam"), Cue(900, 1500, "[Sam] 20", "[Sam] 20")]
 
