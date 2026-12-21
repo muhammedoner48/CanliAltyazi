@@ -192,7 +192,7 @@ class VideoPanel:
         self.edit.pack(side="right")
         self.check_translation = tk.BooleanVar(value=True)
         self.check_button = tk.Checkbutton(
-            heading, text="Yapay zekâ ile ikinci kontrol", variable=self.check_translation,
+            heading, text="Yerel ikinci kontrol", variable=self.check_translation,
             font=("Segoe UI", -13), bg=BG, fg=TEXT, selectcolor=FIELD,
             activebackground=BG, activeforeground=MINT, cursor="hand2", bd=0)
         self.check_button.pack(side="right", padx=10)
@@ -603,12 +603,12 @@ class App:
         self.model = tk.StringVar(value="base.en")
         self.mode = tk.StringVar(value="Otomatik")
         self.duration = tk.StringVar(value="4")
-        self.translation = tk.StringVar(value="OPUS")
+        self.translation = tk.StringVar(value="Otomatik")
         self.technical = tk.StringVar(value="Genel")
         self.sensitivity = tk.StringVar(value="Normal")
         for index, (title, variable, choices) in enumerate((
             ("Konuşma modeli", self.model, ("tiny.en", "base.en", "small.en")),
-            ("Çeviri modeli", self.translation, ("OPUS", "NLLB")),
+            ("Çeviri modeli", self.translation, ("Otomatik", "OPUS", "NLLB")),
             ("İşlem aygıtı", self.mode, ("Otomatik", "CPU")),
             ("Konuşma konusu", self.technical, ("Yazılım", "Genel")),
             ("Ses bloğu (sn)", self.duration, ("2", "2.5", "3", "4", "5")),
@@ -743,7 +743,7 @@ class App:
             self.worker = LiveWorker(
                 self.events, model, mode, float(self.duration.get()),
                 0.0015 if self.sensitivity.get() == "Yüksek" else 0.003,
-                translation, technical, hotwords,
+                "OPUS" if translation == "Otomatik" else translation, technical, hotwords,
             )
         self.render()
         self.worker.start()

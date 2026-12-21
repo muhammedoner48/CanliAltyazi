@@ -27,6 +27,16 @@ class ReviewTests(unittest.TestCase):
     def review(self):
         return review_translations(self.engine, self.cues, Mock(), Mock())
 
+    def test_selective_review_skips_complete_lines_and_can_restore_source_numbers(self):
+        self.cues[1] = Cue(2100, 3800, "We saw 320 birds.", "300 kuş gördük.")
+        self.engine.translate.return_value = "Nehir var. [1] 320 kuş gördük. [2] Soğuk su."
+        result, status = review_translations(self.engine, self.cues, Mock(), Mock(), selective=True)
+        self.engine.translate.assert_called_once()
+        self.assertEqual(result[1].text, "320 kuş gördük.")
+        self.assertEqual(result[1].original, "300 kuş gördük.")
+        self.assertIn("1 satır seçildi", status)
+        self.assertEqual(result[::2], self.cues[::2])
+
     def test_revision_uses_both_neighbors_and_keeps_timing(self):
         result, status = self.review()
         self.engine.prefers_revision.assert_called_once_with(
@@ -55,6 +65,11 @@ class ReviewTests(unittest.TestCase):
         self.engine.reset_mock()
         self.review()
         self.engine.translate.assert_not_called()
+
+    def test_review_does_not_drop_sound_cues(self):
+        self.cues[1] = Cue(2100, 3800, "(laughs) (siren)", "(güler) (siren)")
+        self.engine.translate.return_value = "Nehir var. [1] (gülüyor) [2] Soğuk su."
+        self.assertEqual(self.review()[0], self.cues)
 
     def test_single_line_preserves_translation(self):
         self.cues = self.cues[:1]

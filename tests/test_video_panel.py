@@ -15,11 +15,13 @@ class VideoPanelTests(unittest.TestCase):
             app = App(root)
         app.select_tab(2)
         panel = app.video
+        self.assertEqual(app.translation.get(), "Otomatik")
         self.assertTrue(panel.check_translation.get())
         panel.check_button.invoke()
         panel.url.set("https://example.org/demo")
         with patch("main.VideoWorker.start"):
             app.start()
+            self.assertEqual(app.worker.settings[3], "Otomatik")
             self.assertFalse(app.worker.review)
         panel.load(Video(panel.url.get(), "Test", 5000, [Cue(0, 5000, "Hi", "Selam", "Merhaba")]))
         app.finish()

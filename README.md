@@ -6,7 +6,8 @@ Konuşma tanıma ve çeviri bilgisayarında çalışır. İlk kurulum, model ind
 
 ## Son güncellemeler
 
-- **Yapay zekâ ile ikinci kontrol** — Video bağlantılarında model, komşu satırları da okuyarak çeviriyi tekrar değerlendirir. Değişiklikleri tek tek inceleyip ilk çeviriyi geri alabilirsin.
+- **Otomatik çeviri** — Video bağlantılarında kurulu yerel modeller arasından seçim yapar. Çeviri için API anahtarı, abonelik veya günlük kota gerekmez.
+- **Yerel ikinci kontrol** — Video bağlantılarında model, komşu satırları da okuyarak çeviriyi tekrar değerlendirir. Değişiklikleri tek tek inceleyip ilk çeviriyi geri alabilirsin.
 - **Çeviri kontrolü** — Video altyazılarını İngilizce kaynakla karşılaştırıp düzeltebilirsin. Terim sözlüğü hem canlı çeviride hem video bağlantılarında kullanılabilir.
 - **Türkçe dublaj** — Video bağlantısından hazırlanan çeviriyi Piper veya Windows sesiyle dinleyebilirsin. Canlı çeviri yalnızca altyazı gösterir.
 - **Video bağlantısından çeviri** — Yayıncının İngilizce altyazısına öncelik verilir. Hazır bir metin bulunduğunda konuşma tanıma adımı atlanır.
@@ -70,9 +71,13 @@ Ardından `BASLAT.bat` ile uygulamayı yeniden aç.
 
 ### İkinci çeviri kontrolü
 
-**Video linki** sekmesinde **Yapay zekâ ile ikinci kontrol** başlangıçta açıktır. Hızlı bir deneme için **Hazırla**’ya basmadan önce kapatabilirsin. Canlı çeviri bu ayardan etkilenmez.
+**Çeviri ayarları → Çeviri modeli → Otomatik** varsayılan seçenektir. Video bağlantılarında önceden hazırlanmış NLLB INT8 ve dil dosyaları varsa önce bunları kullanır. NLLB kurulu değilse veya yüklenemezse OPUS INT8, o da çalışmazsa standart OPUS denenir. Model çeviri sırasında hata verirse aynı satır sıradaki modelle tekrar denenir. Kullanılan model uygulamada gösterilir. Canlı çeviride Otomatik seçeneği OPUS kullanır.
 
-Uygulama ilk çeviriden sonra seçtiğin yerel modeli tekrar kullanır. Yakın zamanlı önceki ve sonraki İngilizce satırlarla birlikte yeni bir çeviri üretir. İki Türkçe seçeneği aynı bağlamda puanlar. Daha yüksek puan alan metin de hatalı olabilir. Satır ayrımı kaybolursa, sayılar değişirse veya puanlar birbirine çok yakınsa ilk çeviri korunur. Komutlar, sözlükle belirlenen terimler ve bazı olumsuz cümleler için otomatik değişiklik yapılmaz.
+Otomatik mod NLLB indirmez. OPUS ilk kullanımda indirilebilir. NLLB’yi ilk kez kurmak için model listesinden **NLLB** seçip çeviriyi başlat. NLLB yalnızca ticari olmayan kullanım içindir.
+
+**Video linki** sekmesinde **Yerel ikinci kontrol** başlangıçta açıktır. Otomatik modda yarım cümleler, bazı zamirlerle başlayan ifadeler, kaynakla aynı kalan veya çok kısalan metinler ve rakamları farklı satırlar seçilir. Tüm satırların değerlendirilmesi için modeli elle seç. Hızlı bir deneme için **Hazırla**’ya basmadan önce kapatabilirsin. Canlı çeviri bu ayardan etkilenmez.
+
+Uygulama ilk çeviriden sonra seçtiğin yerel modeli tekrar kullanır. Yakın zamanlı önceki ve sonraki İngilizce satırlarla birlikte yeni bir çeviri üretir. İki Türkçe seçeneği aynı bağlamda puanlar. Daha yüksek puan alan metin de hatalı olabilir. Satır ayrımı kaybolursa, rakamlar hem ilk çeviriden hem de kaynaktan farklıysa veya puanlar birbirine çok yakınsa ilk çeviri korunur. Komutlar, sözlükle belirlenen terimler ve bazı olumsuz cümleler için otomatik değişiklik yapılmaz.
 
 Hazırlık bitince **Çeviriyi düzelt → Değişiklikleri gez** ile ilk metinle yeni metni karşılaştır. Gerekirse **İlk çeviriyi kullan** ve ardından **Uygula**’ya bas. Kontrol ek süre alır. Ayrı bir model indirmen veya altyazıları bir çevrimiçi çeviri servisine göndermen gerekmez.
 
@@ -108,7 +113,7 @@ Görünümü önceden kontrol etmek için dinlemeye başlamadan **Ekranda dene**
 | İşlem aygıtı | Otomatik | GPU ile sorun yaşarsan CPU’yu seç. |
 | Ses bloğu | 4 sn | Canlı çeviride daha düşük gecikme için 2,5 sn, sık bölünen cümleler için 5 sn dene. |
 | Ses hassasiyeti | Normal | Kısık konuşmalar kaçıyorsa Yüksek’i dene. |
-| Çeviri modeli | OPUS | İngilizce doğru ama çeviri zayıfsa NLLB ile karşılaştır. |
+| Çeviri modeli | Otomatik | İngilizce doğru ama çeviri zayıfsa NLLB ile karşılaştır. |
 | Konuşma konusu | Genel | Yazılım eğitimlerinde Yazılım’ı seç. |
 
 **Terim ipuçları ve çeviri sözlüğü** alanına `GitHub, cache=önbellek, pull request=birleştirme isteği` gibi ifadeleri virgülle ayırarak yaz. İngilizce taraf Whisper’a ipucu verir. Eşittir işaretinden sonra yazdığın Türkçe karşılıklar çeviriye uygulanır. Model işaretleri kaybederse uygulama özgün metni tekrar çevirir. Türkçe ekleri ve bağlama göre değişen terimleri kontrol et. Yazılım modunda uygulama `git status` ve `pip install requests` gibi komutları korumaya çalışır.
@@ -159,20 +164,6 @@ Denemede [Qwen3 1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF) ve 
 ```
 
 Betik modeli yalnızca yerel bilgisayarda geçici olarak çalıştırır. Yedişer satırı birlikte değerlendirir. Satır sayısı veya sırası bozulursa grubun ilk çevirisini korur. Sonuç klasöründeki `sureler.json` süreleri saniye olarak verir. Değişen satır sayısı kaliteyi ölçmez. İngilizce kaynak ve iki Türkçe metin birlikte incelenmelidir.
-
-### Gemini API ile deneysel ikinci kontrol
-
-`benchmark_gemini.py` daha önce kaydedilmiş İngilizce ve Türkçe altyazıları Google’a gönderir. Video, ses ve zaman kodları bilgisayarında kalır. Bu deneme için [Google AI Studio](https://aistudio.google.com/apikey) anahtarı gerekir. [Kota ve ücretler](https://ai.google.dev/gemini-api/docs/pricing) seçtiğin projeye ve modele bağlıdır.
-
-Girdi dosyası UTF-8 kodlu bir JSON dizisidir. Her satırda `start` ve `end` milisaniye cinsindendir. `source` İngilizce metni, `text` ilk Türkçe çeviriyi içerir.
-
-```powershell
-.\.venv\Scripts\python.exe benchmark_gemini.py dist\ornek\kapali.json
-```
-
-Betik önce `GEMINI_API_KEY`, ardından `GOOGLE_API_KEY` ortam değişkenini kontrol eder. İkisi de boşsa maskeli bir giriş penceresi açar. Anahtarı kaynak koduna veya komut satırına yazma. Anahtarı dosyaya kaydetmez.
-
-Varsayılan model `gemini-3.5-flash-lite` olarak ayarlanmıştır. Farklı bir model için `--model` kullan. Betik girdi klasöründe `gemini.srt`, `gemini.json` ve `gemini-time.json` oluşturur. Aynı klasördeki önceki Gemini sonuçları güncellenir. Ölçüm yalnızca ikinci kontrolü kapsar ve ağ beklemelerini içerir.
 
 ## Testleri çalıştırma
 

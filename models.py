@@ -136,12 +136,16 @@ def opus_source():
     return MODEL_ID
 
 
-def load_int8_translator(source, cache_name, threads, notify):
+def model_cache():
+    return Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CanliAltyazi" / "models"
+
+
+def load_int8_translator(source, cache_name, threads, notify, *, local_only=False):
     import ctranslate2
 
-    cache = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CanliAltyazi" / "models"
+    cache = model_cache()
     model = cache / cache_name
-    if not (model / "model.bin").is_file():
+    if not local_only and not (model / "model.bin").is_file():
         from ctranslate2.converters import TransformersConverter
 
         notify("status", "İlk kullanım için 8 bit çeviri modeli hazırlanıyor...")
@@ -161,6 +165,8 @@ def load_int8_translator(source, cache_name, threads, notify):
 
 
 class Models:
+    automatic = False
+
     def __init__(self, size, mode, notify, translation="OPUS", technical=False, hotwords=""):
         configure_cuda()
         import torch
@@ -178,16 +184,21 @@ class Models:
         if size is not None:
             self.load_whisper(mode)
 
-        if translation == "NLLB":
+        self.load_translation(translation)
+        self.report_engine()
+
+    def load_translation(self, translation):
+        self.automatic = translation == "Otomatik"
+        if translation == "NLLB" or (self.automatic and
+                                     (model_cache() / "nllb-600m-int8/model.bin").is_file()):
             try:
-                self.load_nllb()
+                self.load_nllb(local_only=self.automatic)
                 self.translation = "NLLB"
+                return
             except Exception:
                 logging.exception("NLLB yükleme; OPUS'a dönülüyor")
-                notify("status", "NLLB yüklenemedi. OPUS modeline dönülüyor...")
-        if self.translation == "OPUS":
-            self.load_opus()
-        self.report_engine()
+                self.notify("status", "NLLB yüklenemedi. OPUS modeline dönülüyor...")
+        self.load_opus()
 
     def load_whisper(self, mode):
         from faster_whisper import WhisperModel
@@ -231,18 +242,24 @@ class Models:
             self.translation = "OPUS INT8"
         except Exception:
             logging.exception("OPUS INT8 yüklenemedi, standart OPUS kullanılıyor")
-            from transformers import MarianMTModel
+            self.load_standard_opus(source)
 
-            self.notify("status", "Standart OPUS modeli yükleniyor...")
-            self.translator = MarianMTModel.from_pretrained(source).eval().to("cpu")
-            self.translation = "OPUS"
+    def load_standard_opus(self, source):
+        from transformers import MarianMTModel
 
-    def load_nllb(self):
+        self.notify("status", "Standart OPUS modeli yükleniyor...")
+        self.translator = MarianMTModel.from_pretrained(source).eval().to("cpu")
+        self.translation = "OPUS"
+
+    def load_nllb(self, *, local_only=False):
         from transformers import AutoTokenizer
 
-        self.notify("status", "NLLB hazırlanıyor (ilk seferde yaklaşık 2.5 GB model indirilir)...")
-        self.translator = load_int8_translator(NLLB_ID, "nllb-600m-int8", self.threads, self.notify)
-        self.tokenizer = AutoTokenizer.from_pretrained(NLLB_ID, src_lang="eng_Latn")
+        self.notify("status", "Yerel NLLB yükleniyor..." if local_only else
+                    "NLLB hazırlanıyor (ilk seferde yaklaşık 2.5 GB model indirilir)...")
+        self.translator = load_int8_translator(NLLB_ID, "nllb-600m-int8", self.threads,
+                                               self.notify, local_only=local_only)
+        self.tokenizer = AutoTokenizer.from_pretrained(NLLB_ID, src_lang="eng_Latn",
+                                                       local_files_only=local_only)
 
     def cpu_whisper(self):
         return self.whisper_class(self.whisper_path, device="cpu", compute_type="int8", cpu_threads=self.threads)
@@ -287,6 +304,25 @@ class Models:
             return run()
 
     def translate(self, text):
+        if not self.automatic:
+            return self.translate_with_terms(text)
+        while True:
+            try:
+                result = self.translate_with_terms(text)
+                if not result.strip() and text.strip():
+                    raise ValueError("Model boş çeviri döndürdü.")
+                return result
+            except Exception:
+                if self.translation not in ("NLLB", "OPUS INT8"):
+                    raise
+                logging.exception("%s çeviri hatası, yedek modele geçiliyor", self.translation)
+                if self.translation == "NLLB":
+                    self.load_opus()
+                else:
+                    self.load_standard_opus(opus_source())
+                self.report_engine()
+
+    def translate_with_terms(self, text):
         glossary = self.glossary
         if not (self.technical or glossary) or COMMAND_MARKER.search(text):
             return self._translate(text)

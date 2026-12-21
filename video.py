@@ -177,6 +177,16 @@ class Cancelled(Exception):
     pass
 
 
+def needs_context(cue):
+    """Prioritize fragments, ambiguous references and suspicious translations."""
+    source = cue.source.strip()
+    return (not source.endswith((".", "?", "!")) or unfinished(source)
+            or source.casefold() == cue.text.casefold()
+            or len(cue.text) < 0.55 * len(source)
+            or bool(re.search(r"^(?:-\s*)?(it|this|that|they|he|she|these|those)\b", source, re.I))
+            or re.findall(r"\d+", source) != re.findall(r"\d+", cue.text))
+
+
 def review_line(engine, cues, index, check):
     cue = cues[index]
     # Do not rewrite commands or a user-specified translation.
@@ -211,7 +221,11 @@ def review_line(engine, cues, index, check):
         return cue
     if any(new == c.text for c in group if c is not cue):
         return cue
-    if re.findall(r"\d+", cue.text) != re.findall(r"\d+", new):
+    # A shorter revision must not drop sound cues present in both inputs.
+    if new.count("(") < min(cue.source.count("("), cue.text.count("(")):
+        return cue
+    numbers = re.findall(r"\d+", new)
+    if numbers != re.findall(r"\d+", cue.text) and not (numbers and numbers == re.findall(r"\d+", cue.source)):
         return cue
     if cue.text.endswith("?") != new.endswith("?"):
         return cue
@@ -224,22 +238,23 @@ def review_line(engine, cues, index, check):
     return cue
 
 
-def review_translations(engine, cues, notify, check):
+def review_translations(engine, cues, notify, check, *, selective=False):
     if len(cues) < 2:
         return cues, "Komşu satır bulunamadı. İlk çeviri korundu."
-    reviewed = []
-    for i in range(len(cues)):
+    reviewed = list(cues)
+    indices = [i for i, cue in enumerate(cues) if not selective or needs_context(cue)]
+    for step, i in enumerate(indices, 1):
         check()
-        notify("status", f"Yapay zekâ çeviriyi kontrol ediyor  ·  {i+1} / {len(cues)}")
+        notify("status", f"Yerel ikinci kontrol  ·  {step} / {len(indices)}")
         try:
-            reviewed.append(review_line(engine, cues, i, check))
+            reviewed[i] = review_line(engine, cues, i, check)
         except Cancelled:
             raise
         except Exception:
             logging.exception("İkinci çeviri kontrolü tamamlanamadı")
             return cues, "Kontrol tamamlanamadı. İlk çeviri korundu."
     count = sum(bool(c.original) for c in reviewed)
-    return reviewed, f"İkinci kontrol tamamlandı  ·  {count} değişiklik"
+    return reviewed, f"İkinci kontrol  ·  {len(indices)} satır seçildi  ·  {count} değişiklik"
 
 
 def prepare(url, size, mode, translation, technical, hotwords, notify, stopped, review=False):
@@ -307,7 +322,8 @@ def prepare(url, size, mode, translation, technical, hotwords, notify, stopped, 
         raise ValueError("Videodan çeviri üretilemedi.")
     status = ""
     if review:
-        translated, status = review_translations(engine, translated, notify, check)
+        translated, status = review_translations(engine, translated, notify, check,
+                                                 selective=translation == "Otomatik")
         check()
     duration = max(translated[-1].end, duration)
     return Video(url, title, duration, translated, status)

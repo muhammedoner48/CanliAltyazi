@@ -18,6 +18,43 @@ class TranslationTests(unittest.TestCase):
         self.engine.technical = False
         self.engine.glossary = {}
 
+    @patch("models.model_cache")
+    def test_auto_uses_only_cached_nllb_then_opus(self, cache):
+        cached = (cache.return_value / "nllb-600m-int8/model.bin").is_file
+        cached.return_value = False
+        self.engine.load_nllb = Mock()
+        self.engine.load_opus = Mock()
+        self.engine.load_translation("Otomatik")
+        self.engine.load_nllb.assert_not_called()
+        self.engine.load_opus.assert_called_once()
+        cached.return_value = True
+        self.engine.load_translation("Otomatik")
+        self.engine.load_nllb.assert_called_once_with(local_only=True)
+        self.assertEqual(self.engine.translation, "NLLB")
+        self.engine.load_nllb.side_effect = OSError("missing tokenizer")
+        with self.assertLogs(level="ERROR"):
+            self.engine.load_translation("Otomatik")
+        self.assertEqual(self.engine.load_opus.call_count, 2)
+
+    @patch("models.opus_source", return_value="local")
+    def test_auto_retries_same_line_and_stays_on_working_model(self, source):
+        engine = self.engine
+        engine.automatic = True
+        engine.translation = "NLLB"
+        engine.report_engine = Mock()
+        engine.load_opus = Mock(side_effect=lambda: setattr(engine, "translation", "OPUS INT8"))
+        engine.load_standard_opus = Mock(side_effect=lambda _: setattr(engine, "translation", "OPUS"))
+        engine._translate = Mock(side_effect=[RuntimeError(), "", "Merhaba", "Selam"])
+        with self.assertLogs(level="ERROR"):
+            self.assertEqual(engine.translate("Hello"), "Merhaba")
+        self.assertEqual(engine.translate("Hi"), "Selam")
+        self.assertEqual([c.args[0] for c in engine._translate.call_args_list], ["Hello"] * 3 + ["Hi"])
+        engine.load_opus.assert_called_once()
+        engine.load_standard_opus.assert_called_once_with("local")
+        engine._translate.side_effect = RuntimeError("all failed")
+        with self.assertRaises(RuntimeError):
+            engine.translate("Bye")
+
     def test_software_commands_survive_translation_and_reordering(self):
         self.engine.technical = True
         self.engine._translate = Mock(return_value="CMD1 ve CMD0 komutları")
